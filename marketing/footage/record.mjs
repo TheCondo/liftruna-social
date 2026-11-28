@@ -354,7 +354,15 @@ async function clip(browser, name, run) {
   ], { encoding: "utf8" });
   if (run2.status !== 0) throw new Error(`FFmpeg: ${run2.stderr.split("\n").slice(-4).join("\n")}`);
   rmSync(dir, { recursive: true, force: true });
+  webm(out);
   console.log(`clip: ${name} (${frames.length} frames)`);
+}
+
+// The Reels use WebM (VP9), which every browser build can play, including
+// the Linux one on GitHub. Re-run after any change to an MP4 clip.
+function webm(mp4) {
+  const run = spawnSync(process.env.FFMPEG_PATH || "ffmpeg", ["-y", "-loglevel", "error", "-i", mp4, "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "32", "-row-mt", "1", "-deadline", "good", "-cpu-used", "4", "-an", mp4.replace(/\.mp4$/, ".webm")], { encoding: "utf8" });
+  if (run.status !== 0) throw new Error(`WebM: ${run.stderr}`);
 }
 
 // Logs in off camera, then starts filming on the page that matters.
@@ -386,6 +394,21 @@ async function record() {
       await page.getByRole("button", { name: /Copy/ }).first().click().catch(() => {});
       await pause(page, 1500);
     });
+    // The invite link box shows a real (test) invite code: blur it from the
+    // moment it appears. Check the position if the clients page layout changes.
+    if (want("invite")) {
+      const file = join(here, "clips", "invite.mp4");
+      const tmp = join(here, "raw", "invite-blur.mp4");
+      mkdirSync(join(here, "raw"), { recursive: true });
+      const blur = spawnSync(process.env.FFMPEG_PATH || "ffmpeg", ["-y", "-loglevel", "error", "-i", file, "-filter_complex",
+        "[0]split[a][b];[b]crop=944:110:112:1545,boxblur=22:4[bl];[a][bl]overlay=112:1545:enable='gte(t,2.3)',format=yuv420p",
+        "-c:v", "libx264", "-crf", "20", "-movflags", "+faststart", tmp], { encoding: "utf8" });
+      if (blur.status !== 0) throw new Error(`Blurring the invite link failed: ${blur.stderr}`);
+      writeFileSync(file, readFileSync(tmp));
+      rmSync(tmp);
+      webm(file);
+      console.log("invite link blurred");
+    }
     if (want("join")) {
       const t = await phone(browser);
       await logIn(t.page, TRAINER.email);

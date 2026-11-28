@@ -54,7 +54,7 @@ function write(idea, ctx, r, id) {
   const audience = idea.audience;
   const cta = pick(r, bank.cta[audience === "trainers" ? "trainers" : "everyone"]);
   const eyebrow = audience === "trainers" ? "For personal trainers" : ctx.topic ? cap(ctx.topic.name) : ctx.event ? cap(ctx.event.name) : "Training together";
-  const points = idea.points ?? [];
+  const points = (idea.points ?? []).map(([b, s]) => [fill(b, ctx), fill(s, ctx)]);
   const options = idea.options ? idea.options[variant % idea.options.length] : null;
   const body = [hook, sub, ...points.map(([b, s]) => `${b}: ${s}`), options ? `A) ${options[0]}  B) ${options[1]}\nComment A or B 👇` : ""]
     .filter(Boolean)

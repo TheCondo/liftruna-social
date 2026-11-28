@@ -124,13 +124,22 @@ for (let d = 0; d < days; d++) {
   mkdirSync(dir, { recursive: true });
   const formats = onlyFormat ? posts.map(() => onlyFormat) : chooseFormats(posts, label);
   for (const [k, post] of posts.entries()) {
-    const format = formats[k];
+    let format = formats[k];
     const postDir = join(dir, `${post.id.split("-").pop()}-${post.idea}`);
     mkdirSync(postDir, { recursive: true });
     // --plan-only: choose and write the posts without drawing them (quick checks).
     const planOnly = args.includes("--plan-only");
     const files = planOnly ? [] : await render(draw(post, format), postDir);
-    const reel = format === "video" && !planOnly ? await makeReel(post, postDir) : null;
+    // A video that fails to render becomes a swipe carousel (same slides) rather than stopping the day.
+    let reel = null;
+    if (format === "video" && !planOnly) {
+      try {
+        reel = await makeReel(post, postDir);
+      } catch (error) {
+        log(`  video for ${post.id} failed (${error.message}); posting it as a carousel instead`);
+        format = "carousel";
+      }
+    }
     const video = reel?.file ?? null;
     writeFileSync(join(postDir, "caption.txt"), post.caption);
     writeFileSync(join(postDir, "post.json"), JSON.stringify({ ...post, format, files, video }, null, 1));

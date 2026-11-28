@@ -26,6 +26,7 @@ Rewrite the words of each post below so it is fresh and scroll-stopping. Keep ea
 same number of points (each point: a short bold line and a short explanation) and options if present.
 This week's topical context: ${ctx.context || "nothing special"}.
 Use that context ONLY in posts that are already about it (their "about" field names it); never drag it into other posts.
+Never say a sport or trend is booming, exploding or growing unless the context above says it is getting more attention.
 Hooks already used recently (do NOT reuse or closely echo): ${ctx.recentHooks.slice(-40).map((h) => JSON.stringify(h)).join(", ")}.
 Only mention these real features: ${FEATURES.join("; ")}.
 Never: weight-loss numbers or promises, diets, fasting, body-shaming, before/after, medical or health claims, guaranteed results,

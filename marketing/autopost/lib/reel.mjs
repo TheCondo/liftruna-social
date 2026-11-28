@@ -35,7 +35,7 @@ const CLIPS = {
   "trainer-page": { title: "Your own trainer page", line: "One link to share with new clients" },
 };
 // Which clip suits each of the post's own screens.
-const SCREEN_CLIP = { trainerHome: "trainer-home", clients: "confirm", inviteLink: "invite", inviteOpen: "join", publicPage: "trainer-page", feed: "feed", composer: "feed", comments: "feed" };
+const SCREEN_CLIP = { trainerHome: "trainer-home", requests: "trainer-home", clients: "confirm", calendar: "confirm", booking: "booking", plan: "plan", inviteLink: "invite", inviteOpen: "join", publicPage: "trainer-page", feed: "feed", composer: "feed", comments: "feed" };
 
 function seconds(file) {
   const out = spawnSync(process.env.FFMPEG_PATH || "ffmpeg", ["-i", file], { encoding: "utf8" }).stderr ?? "";
@@ -52,10 +52,11 @@ function scenesFor(post) {
   for (const c of post.id ?? "") h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const rotated = pool.map((_, i) => pool[(i + h) % pool.length]);
   return [...new Set([...own, ...rotated])]
-    .filter((k) => existsSync(join(footage, `${k}.mp4`)))
+    .filter((k) => existsSync(join(footage, `${k}.webm`)))
     .slice(0, 3)
     .map((k) => {
-      const file = join(footage, `${k}.mp4`);
+      // WebM (VP9): plays in every browser build, including the Linux one on GitHub.
+      const file = join(footage, `${k}.webm`);
       const rate = 1.3;
       const s = Math.min(6.5, Math.max(3.8, seconds(file) / rate));
       return { video: pathToFileURL(file).href, rate, seconds: Number(s.toFixed(2)), ...CLIPS[k] };
@@ -105,7 +106,7 @@ html, body { width: 1080px; height: 1920px; }
 .head { position: absolute; top: 250px; left: 80px; right: 80px; text-align: center; }
 .title { font-family: "Bricolage"; font-weight: 800; font-size: 92px; letter-spacing: -.04em; line-height: 1; }
 .desc { font-size: 36px; color: #cbd2e0; margin-top: 18px; line-height: 1.3; }
-.phone { left: 50%; margin-left: -270px; top: 640px; width: 540px; height: 1120px; }
+.phone { left: 50%; margin-left: -300px; top: 540px; width: 600px; height: 1298px; }
 .phone .screen img { transform-origin: 50% 20%; }
 .phone .screen video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; background: #07080c; }
 .chip { position: absolute; z-index: 6; padding: 18px 28px; border-radius: 22px; font-family: "Bricolage"; font-weight: 700; font-size: 34px;
@@ -177,7 +178,7 @@ D.scenes.forEach((s, i) => {
     '<div class="phone"><div class="screen">' +
     (s.video ? '<video muted playsinline preload="auto" src="' + s.video + '" data-start="' + t + '" data-rate="' + s.rate + '"></video>' : '<img src="' + s.img + '">') +
     '</div></div>' +
-    '<div class="chip" style="top:' + (1150 + i * 90) + 'px;' + (left ? "left:70px" : "right:70px") + '">' + ["Real app", "One tap", "Live in the beta"][i % 3] + '</div>');
+    '<div class="chip" style="top:' + (1250 + i * 90) + 'px;' + (left ? "left:70px" : "right:70px") + '">' + ["Real app", "One tap", "Live in the beta"][i % 3] + '</div>');
   show(el, t, d);
   anim(el.querySelector(".title"), [{ opacity: 0, transform: "translateY(50px)" }, { opacity: 1, transform: "none" }], t + .1, .6);
   anim(el.querySelector(".desc"), [{ opacity: 0, transform: "translateY(30px)" }, { opacity: 1, transform: "none" }], t + .3, .6);
@@ -226,7 +227,7 @@ window.seek = async (sec) => {
   await Promise.all([...document.querySelectorAll("video")].map((v) => {
     const at = Math.min(Math.max(0, (sec - Number(v.dataset.start)) * Number(v.dataset.rate)), Math.max(0, v.duration - 0.05));
     if (Math.abs(v.currentTime - at) < 0.001) return null;
-    return new Promise((resolve) => { v.addEventListener("seeked", resolve, { once: true }); v.currentTime = at; });
+    return new Promise((resolve) => { v.addEventListener("seeked", resolve, { once: true }); setTimeout(resolve, 3000); v.currentTime = at; });
   }));
 };
 </script></body></html>`;
@@ -246,7 +247,12 @@ export async function makeReel(post, dir) {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(300);
     // Every clip loaded before recording starts.
-    await page.evaluate(() => Promise.all([...document.querySelectorAll("video")].map((v) => (v.readyState >= 2 ? null : new Promise((r) => v.addEventListener("loadeddata", r, { once: true }))))));
+    // Every clip loaded before recording starts; give up after 30 s rather than hang.
+    const loaded = await page.evaluate(() => Promise.race([
+      Promise.all([...document.querySelectorAll("video")].map((v) => (v.readyState >= 2 ? null : new Promise((r) => v.addEventListener("loadeddata", r, { once: true }))))).then(() => true),
+      new Promise((r) => setTimeout(() => r(false), 30000)),
+    ]));
+    if (!loaded) throw new Error("The app clips would not load in the browser");
     total = await page.evaluate(() => window.TOTAL);
     const n = Math.round(total * FPS);
     for (let i = 0; i < n; i++) {
