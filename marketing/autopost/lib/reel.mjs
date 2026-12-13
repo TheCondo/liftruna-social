@@ -275,7 +275,7 @@ window.seek = async (sec) => {
 
 // Background music (marketing/autopost/music, see music/README.md): one
 // track per video, chosen from the post id so it varies.
-const musicDir = fileURLToPath(new URL("../music/", import.meta.url));
+const musicDir = process.env.REEL_MUSIC_DIR || fileURLToPath(new URL("../music/", import.meta.url));
 function pickMusic(post) {
   if (process.env.REEL_MUSIC === "off" || !existsSync(musicDir)) return null;
   const tracks = readdirSync(musicDir).filter((f) => /\.(mp3|wav|m4a)$/i.test(f)).sort();
@@ -329,21 +329,31 @@ export async function makeReel(post, dir) {
   };
   const fx = process.env.REEL_SFX === "off" ? {} : makeSfx(dir);
   const placed = [
-    ...cues.map(([name, at]) => ({ file: lineFile(name), at, gain: 1 })),
-    ...effects.map(([name, at, gain]) => ({ file: fx[name], at, gain: gain * 0.55 })),
+    ...cues.map(([name, at]) => ({ file: lineFile(name), at, gain: 1, voice: true })),
+    ...effects.map(([name, at, gain]) => ({ file: fx[name], at, gain: gain * 0.55, voice: false })),
   ].filter((c) => c.file && c.at < total);
   const track = pickMusic(post);
   const inputs = [...placed.flatMap((c) => ["-i", c.file]), ...(track ? ["-stream_loop", "-1", "-i", track] : [])];
   const parts = placed.map((c, k) => `[${k + 2}:a]aresample=44100,aformat=channel_layouts=stereo,volume=${c.gain.toFixed(2)},adelay=${Math.round(c.at * 1000)}:all=1[s${k}]`);
-  const labels = placed.map((_, k) => `[s${k}]`);
+  const fxLabels = placed.map((c, k) => (c.voice ? null : `[s${k}]`)).filter(Boolean);
+  const voiceLabels = placed.map((c, k) => (c.voice ? `[s${k}]` : null)).filter(Boolean);
+  const labels = [...fxLabels];
+  // The voice lines become one track; when there is music, a copy of it
+  // pushes the music down while someone is speaking ("ducking").
+  if (voiceLabels.length) {
+    parts.push(`${voiceLabels.join("")}amix=inputs=${voiceLabels.length}:duration=longest:normalize=0${track ? ",asplit=2[vo][vkey]" : "[vo]"}`);
+    labels.push("[vo]");
+  }
   if (track) {
+    // Music sits well under everything: quieter still with a voice, and
+    // ducked a further ~10 dB while the voice speaks.
     const fadeOut = Math.max(0, total - 1.8).toFixed(2);
-    parts.push(`[${placed.length + 2}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${total.toFixed(2)},volume=${voice ? 0.16 : 0.34},afade=t=in:d=0.6,afade=t=out:st=${fadeOut}:d=1.8[m]`);
+    parts.push(`[${placed.length + 2}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${total.toFixed(2)},volume=${voiceLabels.length ? 0.22 : 0.3},afade=t=in:d=0.6,afade=t=out:st=${fadeOut}:d=1.8${voiceLabels.length ? "[m0]" : "[m]"}`);
+    if (voiceLabels.length) parts.push("[m0][vkey]sidechaincompress=threshold=0.015:ratio=10:attack=15:release=400:makeup=1[m]");
     labels.push("[m]");
   }
-  const filter = labels.length
-    ? parts.join(";") + `;[1:a]${labels.join("")}amix=inputs=${labels.length + 1}:duration=first:normalize=0,${voice || track ? "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100" : "alimiter=limit=0.7"}[aout]`
-    : null;
+  const level = voiceLabels.length ? "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100" : track ? "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100" : "alimiter=limit=0.7";
+  const filter = labels.length ? parts.join(";") + `;[1:a]${labels.join("")}amix=inputs=${labels.length + 1}:duration=first:normalize=0,${level}[aout]` : null;
   const run = spawnSync(
     process.env.FFMPEG_PATH || "ffmpeg",
     ["-y", "-framerate", String(FPS), "-i", join(frames, "%05d.jpg"), "-f", "lavfi", "-t", String(total), "-i", "anullsrc=r=44100:cl=stereo", ...inputs,
