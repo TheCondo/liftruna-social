@@ -50,7 +50,7 @@ async function speak(text, file) {
 
 // Reads every line; returns the same shape with { file, seconds } (or null).
 export async function makeVoice(lines, dir) {
-  if (process.env.VOICE === "off") return null;
+  if (process.env.REEL_VOICE_ON !== "true") return null; // parked (13 Dec 2026): Connor found the free voice too artificial
   const one = async (text, name) => (text && speakable(text) ? { file: join(dir, `voice-${name}.wav`), seconds: await speak(text, join(dir, `voice-${name}.wav`)) } : null);
   const out = {};
   for (const [k, v] of Object.entries(lines)) {

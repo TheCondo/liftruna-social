@@ -10,12 +10,13 @@
 // browser the tests use, then joined with FFmpeg. Since 13 Dec 2026 each scene
 // has a voiceover line (lib/voice.mjs) and lasts as long as its line; with
 // VOICE=off the track is silent as before. Same method as marketing/tiktok.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import { makeVoice, voiceLines } from "./voice.mjs";
+import { makeSfx } from "./sfx.mjs";
 
 const bank = JSON.parse(readFileSync(new URL("../data/ideas.json", import.meta.url), "utf8"));
 const source = fileURLToPath(new URL("../../tiktok/source/", import.meta.url));
@@ -145,6 +146,9 @@ const V = ${JSON.stringify(V)};
 // When each voice line starts: [name, seconds]. Read by makeReel for the sound.
 const CUES = [];
 const cue = (name, at, secs) => { if (secs) CUES.push([name, Number((at + .15).toFixed(3))]); };
+// Sound effects: [name, seconds, loudness].
+const SFX = [];
+const sfx = (name, at, gain = 1) => SFX.push([name, Number(Math.max(0, at).toFixed(3)), gain]);
 const fit = (min, secs, pad = .4) => Math.max(min, secs ? secs + pad : 0);
 const stage = document.getElementById("stage");
 const ease = "cubic-bezier(.2,.8,.2,1)";
@@ -161,6 +165,7 @@ let t = 0;
   cue("hook", t, V.hook);
   show(el, t, d, .2);
   anim(el.querySelector(".eyebrow"), [{ opacity: 0, transform: "translateY(20px)" }, { opacity: 1, transform: "none" }], t, .5);
+  el.querySelectorAll(".w").forEach((w, i) => sfx("tick", t + .25 + i * .26 + .2, .7));
   el.querySelectorAll(".w").forEach((w, i) => anim(w, [{ opacity: 0, transform: "scale(1.8)" }, { opacity: 1, transform: "scale(.96)", offset: .7 }, { opacity: 1, transform: "none" }], t + .25 + i * .26, .45));
   anim(el.querySelector(".hook"), [{ transform: "scale(1)" }, { transform: "scale(1.06)" }], t, d + .2, { easing: "linear" });
   t += d;
@@ -171,6 +176,8 @@ if (D.days != null && D.eventName) {
   const el = add('<div class="center"><div class="count grad">' + D.days + '</div><div class="line">days to ' + D.eventName + '</div></div>');
   const d = fit(3, V.countdown);
   cue("countdown", t, V.countdown);
+  sfx("whoosh", t - .25, .8);
+  sfx("hit", t + .4);
   show(el, t, d);
   anim(el.querySelector(".count"), [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1.08)", offset: .6 }, { opacity: 1, transform: "none" }], t + .1, .7);
   anim(el.querySelector(".line"), [{ opacity: 0, transform: "translateY(40px)" }, { opacity: 1, transform: "none" }], t + .5, .6);
@@ -180,6 +187,7 @@ if (D.subLines.length) {
   const el = add('<div class="center">' + D.subLines.map((l) => '<div class="line">' + l + '</div>').join("") + '</div>');
   const d = fit(1.4 + D.subLines.length * 1.1, V.sub);
   cue("sub", t, V.sub);
+  sfx("whoosh", t - .25, .8);
   show(el, t, d);
   el.querySelectorAll(".line").forEach((l, i) => anim(l, [{ opacity: 0, transform: "translateY(60px)", filter: "blur(8px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }], t + .2 + i * .9, .6));
   t += d;
@@ -191,6 +199,8 @@ D.scenes.forEach((s, i) => {
   // Real app footage (marketing/footage/clips), played at a brisk pace.
   const d = V.scenes[i] ? Math.max(3.2, V.scenes[i] + .5) : s.seconds; // with a voice, the line sets the pace
   cue("scenes-" + i, t, V.scenes[i]);
+  sfx("whoosh", t - .2);
+  sfx("pop", t + 1.6 + .3, .9);
   const el = add('<div class="head"><div class="title">' + s.title + '</div><div class="desc">' + s.line + '</div></div>' +
     '<div class="phone"><div class="screen">' +
     (s.video ? '<video muted playsinline preload="auto" src="' + s.video + '" data-start="' + t + '" data-rate="' + s.rate + '"></video>' : '<img src="' + s.img + '">') +
@@ -213,6 +223,7 @@ D.beats.forEach((b, i) => {
   el.classList.add(i % 2 ? "grad" : "x");
   const d = fit(.95, V.beats[i], .25);
   cue("beats-" + i, t - .1, V.beats[i]);
+  sfx("hit", t, .9);
   anim(el, [{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "scale(1)", offset: .25 }, { opacity: 1, transform: "scale(.97)", offset: .9 }, { opacity: 0, transform: "scale(.95)" }], t, d, { easing: "linear", fill: "none" });
   t += d;
 });
@@ -222,6 +233,8 @@ if (D.options) {
   const el = add('<div class="center"><div class="line">Which one are you?</div><div class="opts"><div class="opt"><b class="grad">A</b><span>' + D.options[0] + '</span></div><div class="opt"><b class="grad">B</b><span>' + D.options[1] + '</span></div></div><div class="ctaline">Comment A or B</div></div>');
   const d = fit(4, V.options);
   cue("options", t, V.options);
+  sfx("whoosh", t - .25, .8);
+  [0, 1].forEach((k) => sfx("pop", t + .3 + k * .35 + .35));
   show(el, t, d);
   el.querySelectorAll(".opt").forEach((o, i) => anim(o, [{ opacity: 0, transform: "translateY(200px) scale(.8)" }, { opacity: 1, transform: "none" }], t + .3 + i * .35, .6));
   t += d;
@@ -233,6 +246,9 @@ if (D.options) {
   anim(el, [{ opacity: 0 }, { opacity: 1 }], t, .35, { easing: "linear" });
   [...el.querySelector(".center").children].forEach((c, k) => anim(c, [{ opacity: 0, transform: "translateY(50px) scale(.95)" }, { opacity: 1, transform: "none" }], t + .15 + k * .2, .7));
   cue("end", t + .2, V.end);
+  sfx("shimmer", t - .7, .9);
+  sfx("hit", t + .15, .7);
+  sfx("pop", t + .75, .8);
   t += fit(4.2, V.end, 1.2);
 }
 
@@ -243,6 +259,7 @@ anim(document.getElementById("g2"), [{ transform: "translate(0,0)" }, { transfor
 anim(document.getElementById("g3"), [{ transform: "translate(0,0)" }, { transform: "translate(-140px,180px)" }], 0, total, { easing: "ease-in-out" });
 window.TOTAL = total;
 window.CUES = CUES;
+window.SFX = SFX;
 // Moves everything to a moment: animations, and each clip to its own time
 // (waiting until the browser has drawn that video frame).
 window.seek = async (sec) => {
@@ -256,6 +273,18 @@ window.seek = async (sec) => {
 </script></body></html>`;
 }
 
+// Background music (marketing/autopost/music, see music/README.md): one
+// track per video, chosen from the post id so it varies.
+const musicDir = fileURLToPath(new URL("../music/", import.meta.url));
+function pickMusic(post) {
+  if (process.env.REEL_MUSIC === "off" || !existsSync(musicDir)) return null;
+  const tracks = readdirSync(musicDir).filter((f) => /\.(mp3|wav|m4a)$/i.test(f)).sort();
+  if (!tracks.length) return null;
+  let h = 0;
+  for (const c of post.id ?? "") h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return join(musicDir, tracks[h % tracks.length]);
+}
+
 export async function makeReel(post, dir) {
   const voice = await makeVoice(voiceLines(post, scenesFor(post), beats(post)), dir);
   const html = join(dir, "reel.html");
@@ -266,6 +295,7 @@ export async function makeReel(post, dir) {
   const browser = await chromium.launch();
   let total;
   let cues = [];
+  let effects = [];
   try {
     const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
     await page.goto(`file:///${html.replaceAll("\\", "/")}`);
@@ -280,6 +310,7 @@ export async function makeReel(post, dir) {
     if (!loaded) throw new Error("The app clips would not load in the browser");
     total = await page.evaluate(() => window.TOTAL);
     cues = await page.evaluate(() => window.CUES);
+    effects = await page.evaluate(() => window.SFX);
     const n = Math.round(total * FPS);
     for (let i = 0; i < n; i++) {
       await page.evaluate((s) => window.seek(s), i / FPS);
@@ -289,18 +320,29 @@ export async function makeReel(post, dir) {
     await browser.close();
   }
   const out = join(dir, "video.mp4");
-  // The sound: each voice line placed at its scene's start, over silence the
-  // length of the video.
+  // The sound: voice lines (when on), the effects, and a music bed when the
+  // music folder has tracks, over silence the length of the video.
   const lineFile = (name) => {
     const [k, i] = name.split("-");
     const v = i == null ? voice?.[k] : voice?.[k]?.[Number(i)];
     return v?.file;
   };
-  const placed = cues.map(([name, at]) => ({ file: lineFile(name), at })).filter((c) => c.file);
-  const inputs = placed.flatMap((c) => ["-i", c.file]);
-  const filter = placed.length
-    ? placed.map((c, k) => `[${k + 2}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${Math.round(c.at * 1000)}:all=1[v${k}]`).join(";") +
-      `;[1:a]${placed.map((_, k) => `[v${k}]`).join("")}amix=inputs=${placed.length + 1}:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[aout]`
+  const fx = process.env.REEL_SFX === "off" ? {} : makeSfx(dir);
+  const placed = [
+    ...cues.map(([name, at]) => ({ file: lineFile(name), at, gain: 1 })),
+    ...effects.map(([name, at, gain]) => ({ file: fx[name], at, gain: gain * 0.55 })),
+  ].filter((c) => c.file && c.at < total);
+  const track = pickMusic(post);
+  const inputs = [...placed.flatMap((c) => ["-i", c.file]), ...(track ? ["-stream_loop", "-1", "-i", track] : [])];
+  const parts = placed.map((c, k) => `[${k + 2}:a]aresample=44100,aformat=channel_layouts=stereo,volume=${c.gain.toFixed(2)},adelay=${Math.round(c.at * 1000)}:all=1[s${k}]`);
+  const labels = placed.map((_, k) => `[s${k}]`);
+  if (track) {
+    const fadeOut = Math.max(0, total - 1.8).toFixed(2);
+    parts.push(`[${placed.length + 2}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${total.toFixed(2)},volume=${voice ? 0.16 : 0.34},afade=t=in:d=0.6,afade=t=out:st=${fadeOut}:d=1.8[m]`);
+    labels.push("[m]");
+  }
+  const filter = labels.length
+    ? parts.join(";") + `;[1:a]${labels.join("")}amix=inputs=${labels.length + 1}:duration=first:normalize=0,${voice || track ? "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100" : "alimiter=limit=0.7"}[aout]`
     : null;
   const run = spawnSync(
     process.env.FFMPEG_PATH || "ffmpeg",
