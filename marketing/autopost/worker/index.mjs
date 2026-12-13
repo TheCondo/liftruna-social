@@ -115,7 +115,7 @@ async function sendToBuffer(env, d, { dueAt = null, draft = false } = {}) {
     schedulingType: "automatic",
     assets,
     metadata: { tiktok: { isBrandOrganic: true, isAiGenerated: false, ...(d.format === "video" ? {} : { title: text.split("\n")[0].slice(0, 90) }) } },
-    ...(draft ? { saveToDraft: true } : { mode: "customScheduled", dueAt }),
+    ...(draft ? { saveToDraft: true, mode: "addToQueue" } : { mode: "customScheduled", dueAt }),
   };
   const data = await buffer(
     env,
