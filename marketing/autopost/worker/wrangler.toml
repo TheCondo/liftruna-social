@@ -26,3 +26,7 @@ PUBLIC_ORIGIN = "https://liftruna-posts.green-bonus-8c8f.workers.dev"
 # "true" also sends a TikTok pack the moment a draft is approved (off: the
 # Sunday batch covers TikTok).
 TIKTOK_PACK_ON_APPROVE = "false"
+# TikTok through Buffer (13 Dec 2026): the LiftRuna organisation and its TikTok
+# channel. Not secret on their own; the API key is a secret (BUFFER_API_KEY).
+BUFFER_ORG_ID = "6b1e8cf777cc36a7485aa5b6"
+BUFFER_CHANNEL_ID = "6b1e8ec2ce80d47a499bbc4a"

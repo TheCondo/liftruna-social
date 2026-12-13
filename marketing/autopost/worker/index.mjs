@@ -50,6 +50,115 @@ const escHtml = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": 
 // to schedule in TikTok Studio, which posts them at those times.
 const TIKTOK_TIMES = ["08:00", "13:00", "19:00"];
 
+// TikTok through Buffer (Connor, 13 Dec 2026). Buffer is a TikTok-approved
+// partner, so it can post to the LiftRuna TikTok account at set times. The
+// Sunday plan gives each approved post a UK time slot; each morning the
+// posts due in the next 36 hours are handed to Buffer (the free plan holds
+// at most 10 waiting posts). TikTok's "Promotional content" label is set on
+// every post. If Buffer refuses one, the hand-posting pack is sent instead.
+// Without BUFFER_API_KEY the old packs are used.
+const BUFFER_WINDOW_MS = 36 * 3_600_000;
+
+// The UTC time of a UK clock time on a given day (handles summer time).
+function ukTime(day, hhmm) {
+  const [h, m] = hhmm.split(":").map(Number);
+  const guess = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), h, m);
+  const label = new Date(guess).toLocaleString("en-GB", { timeZone: "Europe/London", timeZoneName: "shortOffset" });
+  const offset = Number(label.match(/GMT([+-]\d+)/)?.[1] ?? 0);
+  return new Date(guess - offset * 3_600_000).toISOString();
+}
+
+async function buffer(env, query, variables) {
+  const res = await fetch("https://api.buffer.com", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.BUFFER_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ query, variables }),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || out.errors?.length) throw new Error(`Buffer: ${out.errors?.[0]?.message ?? `HTTP ${res.status}`}`);
+  return out.data;
+}
+
+// Buffer fetches the file from this Worker (public once a draft is approved).
+async function bufferUpload(env, url, name) {
+  const res = await fetch("https://uploads.buffer.com/uploads/url", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.BUFFER_API_KEY}`, "Content-Type": "application/json", Prefer: "wait=30" },
+    body: JSON.stringify({ url, metadata: { name, organizationId: env.BUFFER_ORG_ID } }),
+  });
+  const out = await res.json().catch(() => ({}));
+  const id = out.id ?? out.asset?.id ?? out.data?.id;
+  if (!res.ok || !id) throw new Error(`Buffer upload ${res.status}: ${JSON.stringify(out).slice(0, 200)}`);
+  return id;
+}
+
+const tiktokText = (d) => `${d.caption.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n").trim()}\n\n${TIKTOK_TAGS}`;
+
+// Puts one draft in Buffer for TikTok. dueAt null with draft = true saves
+// it as a Buffer draft (used to test without posting).
+async function sendToBuffer(env, d, { dueAt = null, draft = false } = {}) {
+  const origin = env.PUBLIC_ORIGIN;
+  let assets;
+  if (d.format === "video") {
+    assets = [{ video: { id: await bufferUpload(env, `${origin}/img/${d.id}/video.mp4`, `${d.id}.mp4`) } }];
+  } else {
+    assets = [];
+    for (let n = 1; n <= Math.min(d.slides ?? 1, 10); n++) {
+      const id = await bufferUpload(env, `${origin}/img/${d.id}/${n}.jpg`, `${d.id}-${n}.jpg`);
+      assets.push({ image: { id, metadata: { altText: "LiftRuna app screen" } } });
+    }
+  }
+  const text = tiktokText(d);
+  const input = {
+    channelId: env.BUFFER_CHANNEL_ID,
+    text,
+    schedulingType: "automatic",
+    assets,
+    metadata: { tiktok: { isBrandOrganic: true, isAiGenerated: false, ...(d.format === "video" ? {} : { title: text.split("\n")[0].slice(0, 90) }) } },
+    ...(draft ? { saveToDraft: true } : { mode: "customScheduled", dueAt }),
+  };
+  const data = await buffer(
+    env,
+    `mutation CreatePost($input: CreatePostInput!) {
+      createPost(input: $input) {
+        __typename
+        ... on PostActionSuccess { post { id dueAt } }
+        ... on MutationError { message }
+      }
+    }`,
+    { input },
+  );
+  const result = data.createPost;
+  if (!result?.post?.id) throw new Error(`Buffer: ${result?.message ?? result?.__typename ?? "no post id"}`);
+  return result.post;
+}
+
+// Each morning (and after the Sunday plan): hand Buffer the TikTok posts due
+// in the next 36 hours. A post whose time has passed, or that Buffer
+// refuses, comes to Connor as a hand-posting pack instead.
+async function topUpBuffer(env, now = Date.now()) {
+  if (!env.BUFFER_API_KEY) return;
+  const due = (await allDrafts(env))
+    .filter((d) => d.tiktokDueAt && !d.tiktokBufferId && !d.tiktokFallbackSent && Date.parse(d.tiktokDueAt) < now + BUFFER_WINDOW_MS)
+    .sort((a, b) => a.tiktokDueAt.localeCompare(b.tiktokDueAt));
+  const queued = [];
+  for (const d of due) {
+    const when = new Date(d.tiktokDueAt).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+    try {
+      if (Date.parse(d.tiktokDueAt) < now + 10 * 60_000) throw new Error("its time has already passed");
+      const post = await sendToBuffer(env, d, { dueAt: d.tiktokDueAt });
+      d.tiktokBufferId = post.id;
+      queued.push(`${when} · ${d.id}`);
+    } catch (error) {
+      await say(env, `🎵 TikTok: couldn't put ${d.id} (${when}) in Buffer: ${String(error.message).slice(0, 200)}. Here it is to post by hand.`);
+      await sendTikTokPack(env, d, when).catch(() => {});
+      d.tiktokFallbackSent = new Date().toISOString();
+    }
+    await putDraft(env, d);
+  }
+  if (queued.length) await say(env, `🎵 Queued for TikTok in Buffer (posts by itself):\n${queued.join("\n")}`);
+}
+
 async function sendTikTokBatch(env, now = new Date()) {
   const recent = Date.now() - 14 * 86_400_000;
   const ready = (await allDrafts(env))
@@ -66,6 +175,23 @@ async function sendTikTokBatch(env, now = new Date()) {
     const day = new Date(monday.getTime() + Math.floor(i / TIKTOK_TIMES.length) * 86_400_000);
     return `${day.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })} · ${TIKTOK_TIMES[i % TIKTOK_TIMES.length]}`;
   };
+  const slotAt = (i) => ukTime(new Date(monday.getTime() + Math.floor(i / TIKTOK_TIMES.length) * 86_400_000), TIKTOK_TIMES[i % TIKTOK_TIMES.length]);
+  if (env.BUFFER_API_KEY) {
+    for (const [i, d] of ready.entries()) {
+      d.tiktokDueAt = slotAt(i);
+      d.tiktokBatchedAt = new Date().toISOString();
+      await putDraft(env, d);
+    }
+    await say(
+      env,
+      `🎵 TikTok week plan: ${ready.length} post${ready.length === 1 ? "" : "s"}, posted by Buffer automatically (with TikTok's "Promotional content" label). ` +
+        "Each morning the next day's posts go into Buffer; you'll get a note when they do.\n\n" +
+        ready.map((d, i) => `${slot(i)} · ${d.id}`).join("\n") +
+        (ready.length < 21 ? `\n\n${21 - ready.length} slots are empty: approve more drafts during the week to fill 3 a day.` : ""),
+    );
+    await topUpBuffer(env);
+    return ready.length;
+  }
   await say(
     env,
     `🎵 TikTok week plan: ${ready.length} post${ready.length === 1 ? "" : "s"} for the week from ${slot(0).split(" · ")[0]}.\n` +
@@ -479,6 +605,22 @@ const worker = {
       await morningUpdate(env);
       return json({ ok: true });
     }
+    // Test: saves an approved or posted draft as a Buffer DRAFT (nothing is
+    // posted to TikTok). POST /buffer-test/<draft id>.
+    if (req.method === "POST" && parts[0] === "buffer-test" && parts.length === 2) {
+      const d = await getDraft(env, parts[1]);
+      if (!d || !["approved", "posted"].includes(d.status)) return json({ error: "no approved or posted draft with that id" }, 404);
+      try {
+        return json({ post: await sendToBuffer(env, d, { draft: true }) });
+      } catch (error) {
+        return json({ error: String(error.message) }, 502);
+      }
+    }
+    // Hands Buffer the TikTok posts due in the next 36 hours now.
+    if (req.method === "POST" && url.pathname === "/buffer-topup") {
+      await topUpBuffer(env);
+      return json({ ok: true });
+    }
     // Sends the weekly TikTok batch now (testing, or a missed Sunday).
     if (req.method === "POST" && url.pathname === "/tiktok-batch") {
       return json({ sent: await sendTikTokBatch(env) });
@@ -504,7 +646,8 @@ const worker = {
     ctx.waitUntil(
       renewKey(env)
         .then(() => postNext(env))
-        .then(() => (morning ? morningUpdate(env) : null)),
+        .then(() => (morning ? morningUpdate(env) : null))
+        .then(() => (morning ? topUpBuffer(env) : null)),
     );
   },
 };
