@@ -282,7 +282,9 @@ function pickMusic(post) {
   if (!tracks.length) return null;
   let h = 0;
   for (const c of post.id ?? "") h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return join(musicDir, tracks[h % tracks.length]);
+  const name = tracks[h % tracks.length];
+  const starts = existsSync(join(musicDir, "tracks.json")) ? JSON.parse(readFileSync(join(musicDir, "tracks.json"), "utf8")) : {};
+  return { file: join(musicDir, name), start: Number(starts[name] ?? 0) };
 }
 
 export async function makeReel(post, dir) {
@@ -333,7 +335,7 @@ export async function makeReel(post, dir) {
     ...effects.map(([name, at, gain]) => ({ file: fx[name], at, gain: gain * 0.55, voice: false })),
   ].filter((c) => c.file && c.at < total);
   const track = pickMusic(post);
-  const inputs = [...placed.flatMap((c) => ["-i", c.file]), ...(track ? ["-stream_loop", "-1", "-i", track] : [])];
+  const inputs = [...placed.flatMap((c) => ["-i", c.file]), ...(track ? ["-ss", String(track.start), "-stream_loop", "-1", "-i", track.file] : [])];
   const parts = placed.map((c, k) => `[${k + 2}:a]aresample=44100,aformat=channel_layouts=stereo,volume=${c.gain.toFixed(2)},adelay=${Math.round(c.at * 1000)}:all=1[s${k}]`);
   const fxLabels = placed.map((c, k) => (c.voice ? null : `[s${k}]`)).filter(Boolean);
   const voiceLabels = placed.map((c, k) => (c.voice ? `[s${k}]` : null)).filter(Boolean);
@@ -348,7 +350,7 @@ export async function makeReel(post, dir) {
     // Music sits well under everything: quieter still with a voice, and
     // ducked a further ~10 dB while the voice speaks.
     const fadeOut = Math.max(0, total - 1.8).toFixed(2);
-    parts.push(`[${placed.length + 2}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${total.toFixed(2)},volume=${voiceLabels.length ? 0.22 : 0.3},afade=t=in:d=0.6,afade=t=out:st=${fadeOut}:d=1.8${voiceLabels.length ? "[m0]" : "[m]"}`);
+    parts.push(`[${placed.length + 2}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${total.toFixed(2)},loudnorm=I=-16:TP=-2,aresample=44100,volume=${voiceLabels.length ? 0.22 : 0.3},afade=t=in:d=0.6,afade=t=out:st=${fadeOut}:d=1.8${voiceLabels.length ? "[m0]" : "[m]"}`);
     if (voiceLabels.length) parts.push("[m0][vkey]sidechaincompress=threshold=0.015:ratio=10:attack=15:release=400:makeup=1[m]");
     labels.push("[m]");
   }

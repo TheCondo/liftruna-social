@@ -14,3 +14,8 @@ Rules (Pixabay Content License, checked 13 Dec 2026):
 
 | File | Pixabay page | Downloaded |
 |---|---|---|
+| atlasaudio-fitness-workout-606254.mp3 | Pixabay track 606254 by atlasaudio (pixabay.com/music, search the number) | 15 Dec 2026, by Connor |
+| atlasaudio-workout-workout-music-518096.mp3 | Pixabay track 518096 by atlasaudio (pixabay.com/music, search the number) | 15 Dec 2026, by Connor |
+| blesksound-workout-468928.mp3 | Pixabay track 468928 by blesksound (pixabay.com/music, search the number) | 15 Dec 2026, by Connor |
+| gr0za-workout-workout-music-569334.mp3 | Pixabay track 569334 by gr0za (pixabay.com/music, search the number) | 15 Dec 2026, by Connor |
+| gr0za-workout-workout-music-590963.mp3 | Pixabay track 590963 by gr0za (pixabay.com/music, search the number) | 15 Dec 2026, by Connor |
