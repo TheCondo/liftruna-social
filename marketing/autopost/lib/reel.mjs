@@ -223,7 +223,7 @@ D.beats.forEach((b, i) => {
   el.classList.add(i % 2 ? "grad" : "x");
   const d = fit(.95, V.beats[i], .25);
   cue("beats-" + i, t - .1, V.beats[i]);
-  sfx("hit", t, .9);
+  sfx("hit", t, .6);
   anim(el, [{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "scale(1)", offset: .25 }, { opacity: 1, transform: "scale(.97)", offset: .9 }, { opacity: 0, transform: "scale(.95)" }], t, d, { easing: "linear", fill: "none" });
   t += d;
 });
@@ -332,7 +332,7 @@ export async function makeReel(post, dir) {
   const fx = process.env.REEL_SFX === "off" ? {} : makeSfx(dir);
   const placed = [
     ...cues.map(([name, at]) => ({ file: lineFile(name), at, gain: 1, voice: true })),
-    ...effects.map(([name, at, gain]) => ({ file: fx[name], at, gain: gain * 0.3, voice: false })),
+    ...effects.map(([name, at, gain]) => ({ file: fx[name], at, gain: gain * 0.12, voice: false })),
   ].filter((c) => c.file && c.at < total);
   const track = pickMusic(post);
   const inputs = [...placed.flatMap((c) => ["-i", c.file]), ...(track ? ["-ss", String(track.start), "-stream_loop", "-1", "-i", track.file] : [])];
