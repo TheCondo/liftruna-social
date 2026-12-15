@@ -332,7 +332,7 @@ export async function makeReel(post, dir) {
   const fx = process.env.REEL_SFX === "off" ? {} : makeSfx(dir);
   const placed = [
     ...cues.map(([name, at]) => ({ file: lineFile(name), at, gain: 1, voice: true })),
-    ...effects.map(([name, at, gain]) => ({ file: fx[name], at, gain: gain * 0.55, voice: false })),
+    ...effects.map(([name, at, gain]) => ({ file: fx[name], at, gain: gain * 0.3, voice: false })),
   ].filter((c) => c.file && c.at < total);
   const track = pickMusic(post);
   const inputs = [...placed.flatMap((c) => ["-i", c.file]), ...(track ? ["-ss", String(track.start), "-stream_loop", "-1", "-i", track.file] : [])];
