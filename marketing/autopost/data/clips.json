@@ -1,0 +1,21 @@
+{
+ "_about": "Free stock gym footage for the trend-style posts (Pexels licence: free for business use, no resale of the clips themselves). Only links are kept here, never the files. 'shows' tells the trend check what each clip is. Every post credits the maker. Do not add clips with food, diet or body-shape themes, flags or children. Never write a joke about how a person in a clip looks. textAt low: the caption goes below the faces; top: right at the top. keep top: keep the top of the picture when it is cropped.",
+ "clips": {
+  "friends-chatting": {"url":"https://videos.pexels.com/video-files/13740476/13740476-hd_1080_1920_24fps.mp4","by":"Mizuno K","shows":"two women in gym clothes chatting over a coffee","textAt":"top"},
+  "plate-closeup": {"url":"https://videos.pexels.com/video-files/35585563/15079494_1080_1920_30fps.mp4","by":"khezez","shows":"close-up of a weight plate on a bar, nobody in shot"},
+  "empty-gym": {"url":"https://videos.pexels.com/video-files/35878194/15216075_1080_1920_60fps.mp4","by":"Carly Dernetz","shows":"an empty gym with squat racks"},
+  "neon-gym": {"url":"https://videos.pexels.com/video-files/40252339/17191026_1080_1920_25fps.mp4","by":"Jullian Production","shows":"a dark gym under blue neon lights"},
+  "chat-by-wall": {"url":"https://videos.pexels.com/video-files/6297131/6297131-hd_1080_1920_24fps.mp4","by":"Klaus Nielsen","shows":"a man and a woman chatting with a mat and a water bottle, not training"},
+  "dumbbell-rack": {"url":"https://videos.pexels.com/video-files/6389061/6389061-hd_1080_1920_25fps.mp4","by":"Tima Miroshnichenko","shows":"a rack of dumbbells nobody is using"},
+  "coach-explaining": {"url":"https://videos.pexels.com/video-files/6454270/6454270-hd_1080_1920_24fps.mp4","by":"Julia Larson","shows":"a coach explaining something to a client with his hands","textAt":"low"},
+  "coach-kneeling": {"url":"https://videos.pexels.com/video-files/6455107/6455107-hd_1080_1920_24fps.mp4","by":"Julia Larson","shows":"a coach kneeling down, giving a client a pep talk","textAt":"low"},
+  "waiting-on-chair": {"url":"https://videos.pexels.com/video-files/6455108/6455108-hd_1080_1920_24fps.mp4","by":"Julia Larson","shows":"a client sitting on a chair in a boxing gym, waiting, gloves on the floor"},
+  "boxing-pads": {"url":"https://videos.pexels.com/video-files/6548032/6548032-hd_1080_1920_24fps.mp4","by":"Andres Ayrton","shows":"a client hitting pads held by her coach"},
+  "plank-with-coach": {"url":"https://videos.pexels.com/video-files/6740281/6740281-hd_1080_1920_25fps.mp4","by":"Mikhail Nilov","shows":"a man holding a plank while a coach kneels beside him"},
+  "water-break": {"url":"https://videos.pexels.com/video-files/6892092/6892092-hd_1080_1920_25fps.mp4","by":"Kampus Production","shows":"an older man with a towel and water bottle talking to his instructor"},
+  "on-phone": {"url":"https://videos.pexels.com/video-files/6980609/6980609-hd_1080_2048_30fps.mp4","by":"Monstera Production","shows":"a man sitting on a box in a gym looking at his phone"},
+  "wheelchair-press": {"url":"https://videos.pexels.com/video-files/7699778/7699778-hd_1080_1920_25fps.mp4","by":"Mikhail Nilov","shows":"a man in a wheelchair pressing dumbbells with his trainer (sincere posts only, never a joke)"},
+  "lying-on-floor": {"url":"https://videos.pexels.com/video-files/7987300/7987300-hd_1080_1920_30fps.mp4","by":"Annushka Ahuja","shows":"a woman lying flat on the gym floor after boxing, gloves beside her","keep":"top","textAt":"low"},
+  "yoga-class": {"url":"https://videos.pexels.com/video-files/8480258/8480258-hd_1080_1920_25fps.mp4","by":"Yan Krukau","shows":"a class balancing in tree pose","textAt":"low"}
+ }
+}

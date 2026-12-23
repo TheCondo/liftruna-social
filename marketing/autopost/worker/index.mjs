@@ -600,6 +600,16 @@ const worker = {
         return track ? new Response(track, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, no-store" } }) : notFound();
       }
     }
+    // What the daily trend check found and wrote (trends-upload.mjs).
+    if (url.pathname === "/trends") {
+      if (req.method === "GET") return json((await env.POSTS.get("trends", "json")) ?? null);
+      if (req.method === "PUT") {
+        const t = await req.json();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(t?.date ?? "") || !Array.isArray(t.posts)) return json({ error: "needs date and posts" }, 400);
+        await env.POSTS.put("trends", JSON.stringify(t));
+        return json({ ok: true });
+      }
+    }
     if (req.method === "GET" && url.pathname === "/state") {
       return json({ drafts: await allDrafts(env), inbox: (await env.POSTS.get("inbox", "json")) ?? [] });
     }
