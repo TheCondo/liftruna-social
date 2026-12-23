@@ -7,6 +7,8 @@
 // - The daily GitHub job sends drafts here with a shared secret.
 // It obeys only Connor's Telegram chat. No member or app data is involved.
 import rules from "../data/safety.json";
+import { instagramCaption, tiktokCaption } from "../lib/hashtags.mjs";
+import { report } from "../lib/results.mjs";
 import { makeChecks } from "../lib/safety-core.mjs";
 
 const { check } = makeChecks(rules);
@@ -41,14 +43,31 @@ const say = (env, text) => telegram(env, "sendMessage", { chat_id: env.TELEGRAM_
 // the video (or the photos, for photo mode) and a ready caption arrive here.
 // Telegram fetches the files from this Worker, which serves them only once
 // the draft is approved.
-const TIKTOK_TAGS = "#personaltrainer #fitnesstok #gymtok #pt #coach #fitnessuk #liftruna";
 const escHtml = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 
 // Weekly TikTok batch (Connor, 25 Nov 2026): every Sunday at 21:00, the
 // approved posts not yet batched, laid out at 3 a day for the coming week
 // (08:00, 13:00 and 19:00 UK time), each with its media and caption, ready
 // to schedule in TikTok Studio, which posts them at those times.
-const TIKTOK_TIMES = ["08:00", "13:00", "19:00"];
+const TIKTOK_TIMES = ["08:00", "13:00", "16:30", "19:00"];
+
+// Since 23 Dec 2026 an approved post gets the next free TikTok time straight
+// away (not only on Sundays), so its results are in within days. The Worker
+// hands posts to Buffer when it wakes, so the first possible time is just
+// after its next wake-up (UTC hours of the daily crons in wrangler.toml).
+const WAKES = [[8, 0], [12, 30], [16, 0], [18, 30]];
+function freeSlots(drafts, now = Date.now(), count = 1) {
+  const day = new Date(now), at = (d, h, m) => Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() + d, h, m);
+  const wake = [0, 1].flatMap((d) => WAKES.map(([h, m]) => at(d, h, m))).find((w) => w > now);
+  const taken = new Set(drafts.map((d) => d.tiktokDueAt).filter(Boolean));
+  const out = [];
+  for (let d = 0; out.length < count && d < 60; d++) for (const time of TIKTOK_TIMES) {
+    const slot = ukTime(new Date(at(d, 12, 0)), time);
+    if (Date.parse(slot) >= wake + 15 * 60_000 && !taken.has(slot) && out.length < count) out.push(slot);
+  }
+  return out;
+}
+const slotLabel = (iso) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 
 // TikTok through Buffer (Connor, 13 Dec 2026). Buffer is a TikTok-approved
 // partner, so it can post to the LiftRuna TikTok account at set times. The
@@ -92,7 +111,15 @@ async function bufferUpload(env, url, name) {
   return id;
 }
 
-const tiktokText = (d) => `${d.caption.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n").trim()}\n\n${TIKTOK_TAGS}`;
+// Every TikTok starts its hashtags with #fyp (lib/hashtags.mjs).
+const tiktokText = tiktokCaption;
+
+// Takes a post back out of Buffer (rejected, or its caption changed).
+async function pullFromBuffer(env, d) {
+  const { deletePost: r } = await buffer(env, `mutation($input: DeletePostInput!) { deletePost(input: $input) { __typename ... on VoidMutationError { message } } }`, { input: { id: d.tiktokBufferId } });
+  if (r?.__typename !== "DeletePostSuccess") throw new Error(`Buffer: ${r?.message ?? "not removed"}`);
+  delete d.tiktokBufferId;
+}
 
 // Puts one draft in Buffer for TikTok. dueAt null with draft = true saves
 // it as a Buffer draft (used to test without posting).
@@ -139,7 +166,7 @@ async function sendToBuffer(env, d, { dueAt = null, draft = false } = {}) {
 async function topUpBuffer(env, now = Date.now()) {
   if (!env.BUFFER_API_KEY) return;
   const due = (await allDrafts(env))
-    .filter((d) => d.tiktokDueAt && !d.tiktokBufferId && !d.tiktokFallbackSent && Date.parse(d.tiktokDueAt) < now + BUFFER_WINDOW_MS)
+    .filter((d) => ["approved", "posted"].includes(d.status) && d.tiktokDueAt && !d.tiktokBufferId && !d.tiktokFallbackSent && Date.parse(d.tiktokDueAt) < now + BUFFER_WINDOW_MS)
     .sort((a, b) => a.tiktokDueAt.localeCompare(b.tiktokDueAt));
   const queued = [];
   for (const d of due) {
@@ -166,16 +193,14 @@ async function sendTikTokBatch(env, now = new Date()) {
     .sort((a, b) => (a.approvedAt ?? "").localeCompare(b.approvedAt ?? ""))
     .slice(0, 7 * TIKTOK_TIMES.length);
   if (!ready.length) {
-    await say(env, "🎵 TikTok week plan: no approved posts this week yet. Approve drafts during the week and they'll be in next Sunday's plan.");
+    if (!env.BUFFER_API_KEY) await say(env, "🎵 TikTok week plan: no approved posts this week yet. Approve drafts during the week and they'll be in next Sunday's plan.");
     return 0;
   }
   // Slots from the next Monday.
   const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + ((8 - now.getUTCDay()) % 7 || 7)));
-  const slot = (i) => {
-    const day = new Date(monday.getTime() + Math.floor(i / TIKTOK_TIMES.length) * 86_400_000);
-    return `${day.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })} · ${TIKTOK_TIMES[i % TIKTOK_TIMES.length]}`;
-  };
-  const slotAt = (i) => ukTime(new Date(monday.getTime() + Math.floor(i / TIKTOK_TIMES.length) * 86_400_000), TIKTOK_TIMES[i % TIKTOK_TIMES.length]);
+  const slots = freeSlots(await allDrafts(env), env.BUFFER_API_KEY ? now.getTime() : monday.getTime(), ready.length);
+  const slot = (i) => slotLabel(slots[i]);
+  const slotAt = (i) => slots[i];
   if (env.BUFFER_API_KEY) {
     for (const [i, d] of ready.entries()) {
       d.tiktokDueAt = slotAt(i);
@@ -187,17 +212,17 @@ async function sendTikTokBatch(env, now = new Date()) {
       `🎵 TikTok week plan: ${ready.length} post${ready.length === 1 ? "" : "s"}, posted by Buffer automatically (with TikTok's "Promotional content" label). ` +
         "Each morning the next day's posts go into Buffer; you'll get a note when they do.\n\n" +
         ready.map((d, i) => `${slot(i)} · ${d.id}`).join("\n") +
-        (ready.length < 21 ? `\n\n${21 - ready.length} slots are empty: approve more drafts during the week to fill 3 a day.` : ""),
+        "",
     );
     await topUpBuffer(env);
     return ready.length;
   }
   await say(
     env,
-    `🎵 TikTok week plan: ${ready.length} post${ready.length === 1 ? "" : "s"} for the week from ${slot(0).split(" · ")[0]}.\n` +
+    `🎵 TikTok week plan: ${ready.length} post${ready.length === 1 ? "" : "s"} from ${slot(0)}.\n` +
       "For each one below: save the media, then in TikTok Studio on a computer (tiktok.com/tiktokstudio/upload) upload it, paste the caption, " +
       "turn on Content disclosure → Your brand, choose Schedule and set the date and time shown. TikTok then posts them by itself." +
-      (ready.length < 21 ? `\n\n${21 - ready.length} slots are empty: approve more drafts during the week to fill 3 a day.` : ""),
+      "",
   );
   for (const [i, d] of ready.entries()) {
     await sendTikTokPack(env, d, slot(i));
@@ -218,8 +243,6 @@ async function sendTikTokPack(env, d, slot = "") {
   } else {
     await telegram(env, "sendPhoto", { chat_id: chat, photo: `${origin}/img/${d.id}/1.jpg` });
   }
-  // The Instagram caption without its hashtags, plus TikTok ones.
-  const text = d.caption.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n").trim();
   await telegram(env, "sendMessage", {
     chat_id: chat,
     parse_mode: "HTML",
@@ -229,7 +252,7 @@ async function sendTikTokPack(env, d, slot = "") {
       `2. In TikTok: + → upload${d.format === "video" ? "" : " (photo mode)"} → add a trending sound.\n` +
       "3. Tap the caption below to copy it, and paste it in.\n" +
       "4. Under More options, turn on Content disclosure → Your brand (TikTok's rule for promotional posts).\n\n" +
-      `<code>${escHtml(`${text}\n\n${TIKTOK_TAGS}`)}</code>`,
+      `<code>${escHtml(tiktokText(d))}</code>`,
   });
 }
 
@@ -289,9 +312,19 @@ async function onTelegram(env, update) {
       d.status = "approved";
       d.approvedAt = new Date().toISOString();
       note = "Approved ✅";
+      if (env.BUFFER_API_KEY && !d.tiktokBatchedAt) {
+        d.tiktokDueAt = freeSlots(await allDrafts(env))[0];
+        d.tiktokBatchedAt = new Date().toISOString();
+        note = `Approved ✅ TikTok: ${slotLabel(d.tiktokDueAt)}`;
+      }
     } else if (action === "r") {
       d.status = "rejected";
       note = "Rejected ❌";
+      if (d.tiktokBufferId) {
+        await pullFromBuffer(env, d).catch(async (error) => say(env, `⚠️ ${d.id} is rejected, but it is still waiting in Buffer for TikTok (${String(error.message).slice(0, 150)}). Delete it in Buffer.`));
+      }
+      // Its TikTok time is free again.
+      if (!d.tiktokBufferId) { delete d.tiktokDueAt; delete d.tiktokBatchedAt; }
     } else if (action === "e") {
       await env.POSTS.put("editing", id);
       note = "Send the new caption as your next message.";
@@ -328,6 +361,7 @@ async function onTelegram(env, update) {
     }
     d.caption = text;
     d.captionEditedAt = new Date().toISOString();
+    if (d.tiktokBufferId) await pullFromBuffer(env, d).catch(async () => say(env, `⚠️ ${d.id} was already waiting in Buffer for TikTok with the old caption. Change it in Buffer.`));
     await putDraft(env, d);
     await env.POSTS.delete("editing");
     await say(env, `New caption saved for ${d.id}. Tap ✅ Approve on it when you're happy.`);
@@ -372,6 +406,7 @@ async function ready(env, container, video = false) {
 }
 
 async function publish(env, d, origin) {
+  d = { ...d, caption: instagramCaption(d) };
   const url = (n) => `${origin}/img/${d.id}/${n}.jpg`;
   const user = env.IG_USER_ID;
   let creation;
@@ -462,6 +497,7 @@ async function pageToken(env) {
 }
 
 async function publishFacebook(env, d, origin) {
+  d = { ...d, caption: instagramCaption(d) };
   const token = await pageToken(env);
   const page = env.FB_PAGE_ID;
   const url = (n) => `${origin}/img/${d.id}/${n}.jpg`;
@@ -540,6 +576,53 @@ async function postNext(env) {
   }
 }
 
+// The results of every post (Connor, 23 Dec 2026), collected each morning:
+// TikTok's through Buffer (views, how long people watch, likes, comments,
+// shares), Instagram's likes and comments, and its saves, shares and views
+// once the Meta key may read them. Totals per post only, nothing about people.
+// Buffer forgets after about a month, so they are kept here.
+async function collectResults(env) {
+  const kept = (await env.POSTS.get("results", "json")) ?? { rows: [] };
+  const rows = new Map(kept.rows.map((r) => [r.id, r]));
+  const drafts = (await allDrafts(env)).filter((d) => d.tiktokBufferId || d.igMediaId);
+  for (const d of drafts) {
+    const old = rows.get(d.id) ?? {};
+    rows.set(d.id, { ...old, id: d.id, hook: d.hook, labels: d.labels ?? { look: "older design", format: d.format, audience: d.audience }, postedAt: d.postedAt });
+  }
+  const notes = [];
+  if (env.BUFFER_API_KEY) {
+    try {
+      const { posts } = await buffer(env, `query($input: PostsInput!) { posts(first: 100, input: $input) { edges { node { id sentAt metrics { type value } } } } }`, { input: { organizationId: env.BUFFER_ORG_ID, filter: { channelIds: [env.BUFFER_CHANNEL_ID], status: ["sent"] }, sort: [{ field: "dueAt", direction: "desc" }] } });
+      const byId = new Map(posts.edges.map(({ node }) => [node.id, node]));
+      for (const d of drafts) {
+        const node = byId.get(d.tiktokBufferId);
+        if (!node?.metrics?.length) continue;
+        const m = Object.fromEntries(node.metrics.map((x) => [x.type, x.value]));
+        rows.get(d.id).tiktok = { sentAt: node.sentAt, views: m.views ?? 0, watch: Math.round((m.averageTimeWatched ?? 0) * 10) / 10, likes: m.reactions ?? m.likes ?? 0, comments: m.comments ?? 0, shares: m.shares ?? 0, reach: m.reach ?? 0 };
+      }
+    } catch (error) { notes.push(`TikTok: ${String(error.message).slice(0, 150)}`); }
+  }
+  // Instagram: likes and comments for many posts in one request.
+  const ig = drafts.filter((d) => d.igMediaId).slice(-45);
+  try {
+    if (ig.length) {
+      const got = await instagram(env, "", { ids: ig.map((d) => d.igMediaId).join(","), fields: "like_count,comments_count" }, "GET");
+      for (const d of ig) if (got[d.igMediaId]) rows.get(d.id).instagram = { ...rows.get(d.id).instagram, likes: got[d.igMediaId].like_count ?? 0, comments: got[d.igMediaId].comments_count ?? 0 };
+    }
+  } catch (error) { notes.push(`Instagram: ${String(error.message).slice(0, 150)}`); }
+  try {
+    for (const d of ig.slice(-12)) {
+      const { data } = await instagram(env, `${d.igMediaId}/insights`, { metric: "views,reach,saved,shares" }, "GET");
+      const m = Object.fromEntries((data ?? []).map((x) => [x.name, x.values?.[0]?.value ?? 0]));
+      rows.get(d.id).instagram = { ...rows.get(d.id).instagram, ...m };
+    }
+  } catch (error) { notes.push(`Instagram views and saves: ${String(error.message).slice(0, 150)}`); }
+  const out = { at: new Date().toISOString(), notes, rows: [...rows.values()].slice(-400) };
+  await env.POSTS.put("results", JSON.stringify(out));
+  return out;
+}
+const weeklyReport = async (env) => say(env, `📊 What worked this week\n\n${report((await collectResults(env)).rows)}`.slice(0, 4000));
+
 const worker = {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -581,11 +664,11 @@ const worker = {
       return json({ ok: true });
     }
     if (req.method === "PUT" && parts[0] === "drafts" && parts[2] === "video" && parts.length === 3) {
-      await env.POSTS.put(`video:${parts[1]}`, await req.arrayBuffer(), { expirationTtl: 60 * 60 * 24 * 30 });
+      await env.POSTS.put(`video:${parts[1]}`, await req.arrayBuffer(), { expirationTtl: 60 * 60 * 24 * 14 });
       return json({ ok: true });
     }
     if (req.method === "PUT" && parts[0] === "drafts" && parts[2] === "img" && parts.length === 4) {
-      await env.POSTS.put(`img:${parts[1]}:${Number(parts[3])}`, await req.arrayBuffer(), { expirationTtl: 60 * 60 * 24 * 30 });
+      await env.POSTS.put(`img:${parts[1]}:${Number(parts[3])}`, await req.arrayBuffer(), { expirationTtl: 60 * 60 * 24 * 14 });
       return json({ ok: true });
     }
     // Background music: private, because the licence does not allow sharing
@@ -609,6 +692,14 @@ const worker = {
         await env.POSTS.put("trends", JSON.stringify(t));
         return json({ ok: true });
       }
+    }
+    // What worked and what didn't. POST collects the latest figures first.
+    if (url.pathname === "/results" && ["GET", "POST"].includes(req.method)) {
+      return json(req.method === "POST" ? await collectResults(env) : (await env.POSTS.get("results", "json")) ?? { rows: [] });
+    }
+    if (req.method === "POST" && url.pathname === "/report") {
+      await weeklyReport(env);
+      return json({ ok: true });
     }
     if (req.method === "GET" && url.pathname === "/state") {
       return json({ drafts: await allDrafts(env), inbox: (await env.POSTS.get("inbox", "json")) ?? [] });
@@ -661,7 +752,7 @@ const worker = {
 
   async scheduled(event, env, ctx) {
     if (event.cron === "0 21 * * SUN") {
-      ctx.waitUntil(sendTikTokBatch(env));
+      ctx.waitUntil(weeklyReport(env).catch((error) => console.log(`report failed: ${error.message}`)).then(() => sendTikTokBatch(env)));
       return;
     }
     const morning = event.cron === "0 8 * * *";
@@ -669,7 +760,8 @@ const worker = {
       renewKey(env)
         .then(() => postNext(env))
         .then(() => (morning ? morningUpdate(env) : null))
-        .then(() => (morning ? topUpBuffer(env) : null)),
+        .then(() => topUpBuffer(env))
+        .then(() => (morning ? collectResults(env) : null)),
     );
   },
 };
@@ -684,18 +776,18 @@ async function morningUpdate(env) {
   const postedToday = drafts.filter((d) => d.status === "posted" && (d.postedAt ?? "").startsWith(today)).length;
   const waiting = drafts.filter((d) => d.status === "draft" && (d.date ?? "") >= new Date(now.getTime() - 7 * 86_400_000).toISOString().slice(0, 10)).length;
   const sunday = now.getUTCDay() === 0;
-  const next = "this evening at 18:00 (tomorrow's 3)";
-  const lastDay = queue.length ? new Date(now.getTime() + Math.max(0, Math.ceil((queue.length - (3 - postedToday)) / 3)) * 86_400_000) : null;
+  const next = "this evening at 18:00 (tomorrow's 4)";
+  const lastDay = queue.length ? new Date(now.getTime() + Math.max(0, Math.ceil((queue.length - (4 - postedToday)) / 4)) * 86_400_000) : null;
   const until = lastDay ? lastDay.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" }) : "";
   const lines = [
     queue.length || postedToday
-      ? `☀️ Good morning. Today: ${Math.min(3, postedToday + queue.length)} post${postedToday + queue.length === 1 ? "" : "s"} on Instagram and Facebook (08:00, 12:30, 18:30).`
+      ? `☀️ Good morning. Today: ${Math.min(4, postedToday + queue.length)} post${postedToday + queue.length === 1 ? "" : "s"} on Instagram and Facebook (08:00, 12:30, 16:00, 18:30).`
       : "☀️ Good morning. Nothing is approved for today, so nothing will post.",
     queue.length ? `Approved and waiting: ${queue.length}, enough until ${until}.` : "",
     waiting ? `${waiting} draft${waiting === 1 ? "" : "s"} still waiting for you above.` : "",
     `Next drafts: ${next}.`,
-    queue.length < 3 ? "Want posts sooner? GitHub → liftruna-social → Actions → Social post drafts → Run workflow, extra = 3." : "",
-    sunday ? "Tonight at 21:00: the TikTok week plan." : "",
+    queue.length < 4 ? "Want posts sooner? GitHub → liftruna-social → Actions → Social post drafts → Run workflow, extra = 3." : "",
+    sunday ? "Tonight at 21:00: what worked this week." : "",
   ].filter(Boolean);
   await say(env, lines.join("\n"));
 }

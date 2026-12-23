@@ -1,11 +1,13 @@
 // The daily trend check (a scheduled Claude task) leaves its posts with the
 // Worker here. Run from the repo root:
 //   node marketing/autopost/trends-upload.mjs --recent          recent posts, so nothing is repeated
+//   node marketing/autopost/trends-upload.mjs --results         what has worked and what has not
 //   node marketing/autopost/trends-upload.mjs <file.json>       check and upload
 //   node marketing/autopost/trends-upload.mjs <file.json> --check   check only
 // File: { "date": "YYYY-MM-DD" (today), "trends": ["what is trending", ...], "posts": [see lib/trending.mjs] }
 import { readFileSync } from "node:fs";
 import { problems } from "./lib/trending.mjs";
+import { report } from "./lib/results.mjs";
 import { similarity } from "./lib/writer.mjs";
 process.loadEnvFile(".env.local");
 const call = async (method, path, body) => {
@@ -14,6 +16,7 @@ const call = async (method, path, body) => {
   return res.json();
 };
 const args = process.argv.slice(2);
+if (args[0] === "--results") { console.log(report((await call("GET", "/results")).rows)); process.exit(0); }
 const { drafts } = await call("GET", "/state");
 const recent = drafts.slice(-45);
 if (args[0] === "--recent") {

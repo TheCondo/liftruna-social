@@ -32,7 +32,7 @@ const src = (f) => pathToFileURL(join(here, f)).href;
 // Recordings of the app: where to start and how fast to play them.
 export const SCREENS = {
   confirm: { shows: "the trainer's calendar: two booking requests, the trainer taps Confirm", start: 0.4, speed: 1 },
-  booking: { shows: "a client picks a free time and asks for the session", start: 0.3, speed: 1.4 },
+  booking: { shows: "a client picks a free time and asks for the session", start: 1.95, speed: 0.9 },
   plan: { shows: "the trainer builds a plan and gives it to a client", start: 1, speed: 2.2 },
   invite: { shows: "the trainer makes an invite link for a new client", start: 0.4, speed: 1.2 },
   join: { shows: "a new client opens the invite and makes an account", start: 0, speed: 1.8 },
@@ -80,7 +80,7 @@ function run(args) {
 // What plays on the phone's screen. The recordings have no status bar, so on
 // a phone with a notch the app sits just below it; on the older phone the
 // bottom of the app is cut instead of squashing it.
-function screenVideo({ screen, lock, notice, tall }, secs, out) {
+export function screenVideo({ screen, lock, notice, tall }, secs, out) {
   const SH = Math.round(SW * tall / 2) * 2, bar = tall > 2 ? Math.round(SH * 0.045) : 0;
   const enc = ["-t", String(secs), "-r", String(FPS), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", "-pix_fmt", "yuv444p", out];
   if (screen && notice) {

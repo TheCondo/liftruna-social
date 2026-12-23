@@ -14,9 +14,10 @@ binding = "POSTS"
 id = "bf67f1037bef401cac6765a4ee566099"
 
 # Posting times, in UTC (UK time in winter, an hour earlier in summer):
-# 08:00, 12:30 and 18:30. Sundays at 21:00: the weekly TikTok batch.
+# 08:00, 12:30, 16:00 and 18:30 (4 a day since 23 Dec 2026; also in WAKES in
+# index.mjs). Sundays at 21:00: what worked this week. 5 is the free limit.
 [triggers]
-crons = ["0 8 * * *", "30 12 * * *", "30 18 * * *", "0 21 * * SUN"]
+crons = ["0 8 * * *", "30 12 * * *", "0 16 * * *", "30 18 * * *", "0 21 * * SUN"]
 
 [vars]
 IG_API_VERSION = "v27.0"

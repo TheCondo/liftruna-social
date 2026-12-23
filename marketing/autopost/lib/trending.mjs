@@ -15,16 +15,23 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import { pickMusic } from "./music.mjs";
-import { FPS, NOTICES, PHONES, SCREENS, usableSeconds, lockScreen, noticeCard, phoneShot } from "./phone.mjs";
+import { FPS, NOTICES, PHONES, SCREENS, usableSeconds, lockScreen, noticeCard, phoneShot, screenVideo } from "./phone.mjs";
+import { DRAWINGS, FACES, HOLE, closeCartoon, drawScene } from "./cartoon.mjs";
+import { instagramTags } from "./hashtags.mjs";
+import { labels, choose } from "./results.mjs";
 import { check } from "./safety.mjs";
 
 const here = fileURLToPath(new URL("../", import.meta.url));
 const read = (f) => JSON.parse(readFileSync(join(here, "data", f), "utf8"));
 export const clips = () => read("clips.json").clips;
+export const bankPosts = () => read("trend-bank.json").posts;
 const W = 1080, H = 1920, SLIDE = 1350;
-export const STYLES = ["box", "outline", "serif"];
+export const STYLES = ["box", "outline", "serif", "doodle"];
 const ffmpeg = () => process.env.FFMPEG_PATH || "ffmpeg";
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]).replaceAll("\n", "<br>");
+
+const COACH = new Set(["confirm", "plan", "invite", "trainer-home", "booking-request", "message-client"]);
+const CLIENT = new Set(["booking", "join", "booking-confirmed", "message-trainer"]);
 
 // What is wrong with a trend post, as a list (empty = fine).
 // { format: "video"|"carousel", style, audience, beats, caption, inspiredBy }
@@ -33,6 +40,9 @@ const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt
 //   { text, phone, screen }    the app on a phone in real footage (lib/phone.mjs)
 //   { text, phone, notice }    a notification on the phone's lock screen
 //   { text, phone, notice, screen }   the notification, then the app opens
+//   { text, draw }             a cartoon scene (lib/cartoon.mjs); draw "chat" also needs lines
+//   { text, draw: "phone", who, screen and/or notice }   a character holding the real app
+// A post is all real footage or all cartoon (style "doodle"), never a mix.
 // Without text a beat keeps the words of the one before. secs and at (where a
 // clip starts) are optional.
 export function problems(p) {
@@ -44,10 +54,22 @@ export function problems(p) {
   const beats = Array.isArray(p?.beats) ? p.beats : [];
   const [min, max] = p?.format === "carousel" ? [3, 7] : [3, 5];
   if (beats.length < min || beats.length > max) out.push(`${p?.format} needs ${min} to ${max} beats`);
+  let words = "";
   for (const b of beats) {
     if (b?.text === undefined && b !== beats[0] && p.format === "video") { /* keeps the words before */ }
     else if (typeof b?.text !== "string" || !b.text.trim() || b.text.length > 110) out.push(`beat text must be 1 to 110 characters: ${b?.text}`);
-    if (Boolean(b?.clip) === Boolean(b?.phone)) out.push("a beat needs a clip or a phone, not both");
+    if ([b?.clip, b?.phone, b?.draw].filter(Boolean).length !== 1) out.push("a beat needs one of clip, phone or draw");
+    if (Boolean(b?.draw) !== (p.style === "doodle")) out.push("cartoon scenes and the doodle style go together, in every beat");
+    if (b?.draw && p.format !== "video") out.push("cartoons are videos only");
+    if (b?.draw && b.draw !== "phone" && !DRAWINGS[b.draw]) out.push(`unknown drawing: ${b.draw}`);
+    if (b?.draw && b.text?.length > 70) out.push(`text over a cartoon must be at most 70 characters: ${b.text}`);
+    words = b?.text ?? words;
+    if (b?.draw === "phone" && words.length > 36) out.push(`text over a drawn phone (its own or carried on) must be at most 36 characters: ${words}`);
+    if (b?.draw === "phone" && !["client", "coach"].includes(b.who)) out.push("a drawn phone needs who: client or coach");
+    if (b?.draw && b.draw !== "phone" && (b.screen || b.notice)) out.push("a drawn scene shows the app only through draw: phone");
+    if (b?.draw === "phone" && b.face && !FACES.includes(b.face)) out.push(`unknown face: ${b.face}`);
+    if (b?.draw === "chat" && !(Array.isArray(b.lines) && b.lines.length >= 2 && b.lines.length <= 5 && b.lines.every((l) => ["me", "them"].includes(l?.[0]) && typeof l[1] === "string" && l[1].length > 0 && l[1].length <= 42))) out.push("a chat needs 2 to 5 lines of [me or them, at most 42 characters]");
+    if (b?.draw === "chat" && b.moods?.some((m) => !FACES.includes(m))) out.push("a chat has an unknown mood");
     if (b?.clip && !known[b.clip]) out.push(`unknown clip: ${b.clip}`);
     if (b?.clip && b.screen) out.push("a screen needs a phone");
     if (b?.phone && b.text?.length > 60) out.push(`text over a phone must be at most 60 characters: ${b.text}`);
@@ -58,13 +80,20 @@ export function problems(p) {
     if (b?.clip?.startsWith("phone-")) out.push("phone clips are used through phone, not clip");
     if (b?.screen && !SCREENS[b.screen]) out.push(`unknown app screen: ${b.screen}`);
     if (b?.notice && !NOTICES[b.notice]) out.push(`unknown notice: ${b.notice}`);
-    if (b?.phone && !b.screen && !b.notice) out.push("a phone needs a screen or a notice");
+    if ((b?.phone || b?.draw === "phone") && !b.screen && !b.notice) out.push("a phone needs a screen or a notice");
     if (b?.clip === "wheelchair-press" && p.sincere !== true) out.push("wheelchair-press is for sincere posts only (sincere: true)");
   }
+  for (const b of beats) {
+    // Whose screen it is, and what a notification opens, as in the real app.
+    if (b?.draw === "phone" && b.who === "client" && (COACH.has(b.screen) || COACH.has(b.notice))) out.push(`${b.screen ?? b.notice} is the coach's: who must be coach`);
+    if (b?.draw === "phone" && b.who === "coach" && (CLIENT.has(b.screen) || CLIENT.has(b.notice))) out.push(`${b.screen ?? b.notice} is the client's: who must be client`);
+    if (b?.screen && b?.notice && !(b.notice === "booking-request" && ["confirm", "trainer-home"].includes(b.screen))) out.push(`${b.notice} does not open ${b.screen}`);
+  }
+  if (/\b(track|log)(s|ging|ing)?\b[^.\n]{0,20}\b(training|workouts?|progress|sets|lifts)\b/i.test([p?.caption, ...beats.map((b) => b?.text)].join("\n"))) out.push("says members can track training, which is not open yet");
   if (!beats.some((b) => b?.screen || b?.notice)) out.push("every post must show the app: a screen or a notice");
   if (!/liftruna/i.test(p?.caption ?? "")) out.push("the caption must mention LiftRuna");
   if (typeof p?.caption !== "string" || p.caption.length < 20 || p.caption.length > 700) out.push("caption must be 20 to 700 characters");
-  out.push(...check([p?.caption, ...beats.map((b) => b?.text)].join("\n")));
+  out.push(...check([p?.caption, ...beats.flatMap((b) => [b?.text, ...(Array.isArray(b?.lines) ? b.lines.map((l) => l?.[1]) : [])])].join("\n")));
   return out;
 }
 
@@ -80,6 +109,25 @@ async function phoneBeat(b, i, { date, dir, secs, from = b.at ?? 0 }) {
   return phoneShot({ ...base, lock: lock.item.file, notice: card.item.file });
 }
 
+// A cartoon shot. When a character holds the phone, the real app plays behind
+// the hole in the drawing.
+async function drawnBeat(b, i, { date, dir, secs }) {
+  const drawn = await drawScene({ scene: b.draw, secs, options: { lines: b.lines, moods: b.moods, who: b.who, face: b.face, night: b.night }, dir, name: `drawn-${i}` });
+  if (b.draw !== "phone") return drawn;
+  const inner = join(dir, `app-${i}.mkv`), out = join(dir, `drawn-app-${i}.mkv`), tall = HOLE.h / HOLE.w;
+  let lock, notice;
+  if (b.notice) {
+    const wallpaper = join(dir, `wallpaper-${i}.jpg`);
+    run(["-f", "lavfi", "-i", "gradients=s=720x1560:c0=0x4b35c9:c1=0xff8f7a:x0=0:y0=0:x1=720:y1=1560:d=1", "-frames:v", "1", "-q:v", "2", wallpaper]);
+    const l = lockScreen(date, dir, `lock-${i}`, b.time ?? "06:45", "pov", wallpaper), c = noticeCard(b.notice, date, dir, `card-${i}`, 650);
+    for (const x of [l, c]) await shoot([x.item], { w: x.w, h: x.h, transparent: true });
+    lock = l.item.file; notice = c.item.file;
+  }
+  screenVideo({ screen: b.screen, lock, notice, tall }, secs, inner);
+  run(["-i", drawn, "-i", inner, "-filter_complex", `color=black:s=${W}x${H}:r=${FPS}:d=${secs}[k];[1:v]scale=${HOLE.w}:${HOLE.h}:flags=lanczos,setsar=1[s];[k][s]overlay=${HOLE.x}:${HOLE.y}[a];[0:v]fps=${FPS}[d];[a][d]overlay=0:0,format=yuv420p[v]`, "-map", "[v]", "-t", String(secs), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", out]);
+  return out;
+}
+
 async function clipFile(name) {
   const file = join(here, "footage", `${name}.mp4`);
   if (existsSync(file)) return file;
@@ -93,17 +141,19 @@ async function clipFile(name) {
 
 // The caption the way people type it in the apps: a white label, white text
 // with a black edge, or a plain serif. Kept clear of the apps' own buttons.
-function textHtml(text, style, { w, h, top, photo, tag = true }) {
+function textHtml(text, style, { w, h, top, photo, tag = true, dark = false }) {
   const size = text.length > 80 ? 52 : text.length > 45 ? 58 : 64;
   const looks = {
     box: `font:700 ${size}px/1.42 DMSans;color:#000;letter-spacing:-.01em`,
     outline: `font:800 ${size}px/1.22 DMSans;color:#fff;-webkit-text-stroke:${Math.round(size / 6)}px #000;paint-order:stroke fill;letter-spacing:-.005em`,
+    doodle: `font:800 ${size + 26}px/1.08 Bricolage;letter-spacing:-.015em;paint-order:stroke fill;${dark ? "color:#fff;-webkit-text-stroke:14px #1b1a24" : "color:#1b1a24;-webkit-text-stroke:14px #fff"}`,
     serif: `font:500 ${size + 10}px/1.16 SourceSerif;color:#fff;letter-spacing:-.025em;text-shadow:0 2px 14px rgba(0,0,0,.6),0 0 3px rgba(0,0,0,.45)`,
   };
   const inner = style === "box" ? `<span style="background:#fff;border-radius:18px;padding:.13em .42em .17em;-webkit-box-decoration-break:clone;box-decoration-break:clone">${esc(text)}</span>` : esc(text);
   const src = (f) => pathToFileURL(join(here, f)).href;
   return `<!doctype html><meta charset="utf-8"><style>
 @font-face{font-family:DMSans;src:url(${src("../tiktok/source/dmsans.woff2")});font-weight:100 1000}
+@font-face{font-family:Bricolage;src:url(${src("../tiktok/source/bricolage.woff2")});font-weight:200 800}
 @font-face{font-family:SourceSerif;src:url(${src("fonts/source-serif-4-latin-500-normal.woff2")});font-weight:500}
 *{margin:0;box-sizing:border-box}html,body{width:${w}px;height:${h}px;overflow:hidden;background:${photo ? `#111 url(${photo}) center/cover` : "transparent"}}
 p{position:absolute;left:90px;right:90px;top:${top}px;text-align:center;text-wrap:balance;${looks[style]}}
@@ -132,7 +182,7 @@ function run(args) {
 }
 
 // Long enough to read and to watch what happens in the shot.
-export const beatSeconds = (b) => b.secs ?? (b.screen && b.notice ? 6.8 : b.screen ? 5.2 : Math.min(5, Math.max(b.notice ? 3.8 : 3.4, 1.6 + (b.text ?? "").split(/\s+/).length * 0.3)));
+export const beatSeconds = (b) => b.secs ?? DRAWINGS[b.draw]?.best ?? (b.screen && b.notice ? 6.8 : b.screen ? 5.2 : Math.min(5, Math.max(b.notice ? 3.8 : 3.4, 1.6 + (b.text ?? "").split(/\s+/).length * 0.3)));
 
 // The day a post is for: notifications carry real dates.
 const dayOf = (post) => /^\d{4}-\d{2}-\d{2}/.exec(post.id ?? "")?.[0] ?? new Date().toISOString().slice(0, 10);
@@ -143,22 +193,23 @@ export async function trendVideo(post, dir) {
   const total = secs.reduce((x, y) => x + y, 0);
   // The words of each beat, carried on where a beat has none of its own.
   let said = "";
-  const texts = post.beats.map((b, i) => { said = b.text ?? said; const top = b.phone ? PHONES[b.phone].textTop : { low: 1080, top: 170 }[clips()[b.clip].textAt] ?? 330; return { html: textHtml(said, post.style, { w: W, h: H, top, tag: false }), file: join(dir, `text-${i}.png`), page: join(dir, `text-${i}.html`) }; });
+  const texts = post.beats.map((b, i) => { said = b.text ?? said; const top = b.draw ? (b.draw === "phone" ? 110 : 230) : b.phone ? PHONES[b.phone].textTop : { low: 1080, top: 170 }[clips()[b.clip]?.textAt] ?? 330; return { html: textHtml(said, post.style, { w: W, h: H, top, tag: false, dark: Boolean(b.night || DRAWINGS[b.draw]?.dark) }), file: join(dir, `text-${i}.png`), page: join(dir, `text-${i}.html`) }; });
   await shoot(texts, { w: W, h: H, transparent: true });
   // Each shot is made on its own first (kept nearly lossless), which keeps the
   // memory low with 4K footage, then all are joined and saved once.
   const shots = [];
   for (const [i, b] of post.beats.entries()) {
     const file = join(dir, `shot-${i}.mkv`), t = String(secs[i]);
-    const made = b.phone ? await phoneBeat(b, i, { date, dir, secs: secs[i] }) : await clipFile(b.clip);
+    const made = b.draw ? await drawnBeat(b, i, { date, dir, secs: secs[i] }) : b.phone ? await phoneBeat(b, i, { date, dir, secs: secs[i] }) : await clipFile(b.clip);
     const card = b.clip && b.notice ? noticeCard(b.notice, date, dir, `card-${i}`, 940) : null;
     if (card) await shoot([card.item], { w: card.w, h: card.h, transparent: true });
     const grade = b.phone ? PHONES[b.phone].grade ?? "null" : "null";
-    run([...(b.phone ? [] : ["-stream_loop", "-1", "-ss", String(b.at ?? clips()[b.clip].from ?? 0)]), "-t", t, "-i", made, "-i", texts[i].file, ...(card ? ["-loop", "1", "-t", t, "-i", card.item.file] : []), "-filter_complex",
-      `[0:v]fps=${FPS},scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H},setsar=1,${grade},noise=alls=3:allf=t,format=yuv420p[c];[c][1:v]overlay=0:0${card ? `[t];[2:v]format=rgba,fade=in:st=0.8:d=0.2:alpha=1[k];[t][k]overlay=x=(W-w)/2:y='130-160*pow(max(0,1-(t-0.8)/0.35),2)'` : ""}[v]`,
+    run([...(b.phone || b.draw ? [] : ["-stream_loop", "-1", "-ss", String(b.at ?? clips()[b.clip].from ?? 0)]), "-t", t, "-i", made, "-i", texts[i].file, ...(card ? ["-loop", "1", "-t", t, "-i", card.item.file] : []), "-filter_complex",
+      `[0:v]fps=${FPS},scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H},setsar=1,${grade}${b.draw ? "" : ",noise=alls=3:allf=t"},format=yuv420p[c];[c][1:v]overlay=0:0${card ? `[t];[2:v]format=rgba,fade=in:st=0.8:d=0.2:alpha=1[k];[t][k]overlay=x=(W-w)/2:y='130-160*pow(max(0,1-(t-0.8)/0.35),2)'` : ""}[v]`,
       "-map", "[v]", "-frames:v", String(Math.round(secs[i] * FPS)), "-an", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10", file]);
     shots.push(file);
   }
+  await closeCartoon();
   const track = await pickMusic(post);
   const inputs = [...shots.flatMap((f) => ["-i", f]), ...(track ? ["-ss", String(track.start), "-stream_loop", "-1", "-i", track.file] : ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"])];
   const parts = [`${shots.map((_, i) => `[${i}:v]`).join("")}concat=n=${n}:v=1:a=0[v]`, track
@@ -190,34 +241,42 @@ export async function trendSlides(post, dir) {
   return items.map((x) => x.file);
 }
 
-const credit = (p) => `🎥 ${[...new Set(p.beats.flatMap((b) => (b.clip ? [clips()[b.clip].by] : [clips()[`phone-${b.phone}`].by])))].join(", ")} / Pexels`;
+const credit = (p) => p.style === "doodle" ? "" : `🎥 ${[...new Set(p.beats.flatMap((b) => (b.clip ? [clips()[b.clip].by] : [clips()[`phone-${b.phone}`].by])))].join(", ")} / Pexels`;
 
 // The day's posts: fresh ones from the trend check first, then the bank.
 // Two videos and one swipe post where possible. Nothing used before.
-export function trendPlan({ date, idPrefix = date, count = 3, fresh, history = [], similarity, log = () => {}, firstNumber = 1 }) {
+export function trendPlan({ date, idPrefix = date, count = 3, fresh, written = [], history = [], results = null, similarity, log = () => {}, firstNumber = 1 }) {
   const age = fresh?.date ? (Date.parse(date) - Date.parse(fresh.date)) / 86_400_000 : Infinity;
   const isFresh = age >= 0 && age <= 3;
   if (fresh && !isFresh) log(`  trend check from ${fresh.date} is too old; using the bank`);
   const pool = [
     ...(isFresh ? (fresh.posts ?? []).map((p) => ({ ...p, source: `trending now: ${p.inspiredBy}` })) : []),
+    ...written.map((p) => ({ ...p, source: `new idea: ${p.inspiredBy ?? "our own"}` })),
     ...read("trend-bank.json").posts.map((p) => ({ ...p, source: `trend style: ${p.inspiredBy}` })),
   ];
-  const used = history.map((h) => h.hook ?? "");
+  // A good idea may come back after a month, nothing sooner.
+  const used = history.filter((h) => !h.date || Date.parse(date) - Date.parse(h.date) < 30 * 86_400_000).map((h) => h.hook ?? "");
   const usable = pool.filter((p) => {
     const bad = problems(p);
     if (bad.length) { log(`  skipped "${p.beats?.[0]?.text}": ${bad.join("; ")}`); return false; }
     return true;
   });
+  // What has worked so far decides the odds; the rest is trying new things
+  // (lib/results.mjs). The day always mixes real footage, a cartoon and a swipe post.
   const chosen = [];
-  const take = (format) => {
-    const p = usable.find((x) => !chosen.includes(x) && (!format || x.format === format) && ![...used, ...chosen.map(hookOf)].some((h) => similarity(h, hookOf(x)) >= 0.5));
+  const take = (fits) => {
+    const open = usable.filter((x) => fits(x) && !chosen.includes(x) && ![...used, ...chosen.map(hookOf)].some((h) => similarity(h, hookOf(x)) >= 0.5));
+    const p = choose(open, results, `${idPrefix}-${chosen.length}`);
     if (p) chosen.push(p);
+    return Boolean(p);
   };
-  for (const f of ["video", "carousel", "video"].slice(0, count)) take(f);
-  while (chosen.length < count) { const before = chosen.length; take(); if (chosen.length === before) break; }
+  const real = (p) => p.format === "video" && p.style !== "doodle", drawn = (p) => p.style === "doodle", swipe = (p) => p.format === "carousel";
+  for (const f of [real, drawn, swipe, () => true].slice(0, count)) take(f);
+  while (chosen.length < count && take(() => true));
   return chosen.map((p, i) => ({
     ...p, id: `${idPrefix}-${firstNumber + i}`, key: null, idea: "trend", layout: "trend", trend: true,
-    hook: hookOf(p), sub: "", caption: `${p.caption.trim()}\n\n${credit(p)}`,
+    hook: hookOf(p), sub: "", labels: labels(p),
+    caption: [p.caption.trim(), credit(p), instagramTags(p, `${idPrefix}-${i}`).join(" ")].filter(Boolean).join("\n\n"),
   }));
 }
 const hookOf = (p) => p.beats.map((b) => b.text).filter(Boolean).join(" / ").slice(0, 240);

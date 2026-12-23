@@ -16,11 +16,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { draw, multiSlide } from "./lib/layouts.mjs";
 import { render } from "./lib/render.mjs";
-import { trendPlan, trendSlides, trendVideo } from "./lib/trending.mjs";
+import { trendPlan, trendSlides, trendVideo, problems, bankPosts } from "./lib/trending.mjs";
+import { groups, labels, learned } from "./lib/results.mjs";
 import { scan, upcomingEvents } from "./lib/trends.mjs";
 import { makeReel } from "./lib/reel.mjs";
 import { plan, similarity } from "./lib/writer.mjs";
-import { aiEnabled, rewrite } from "./lib/ai.mjs";
+import { aiEnabled, rewrite, writeTrendPosts } from "./lib/ai.mjs";
 
 // A mix every day: one video (Reel), one swipe carousel, one single picture,
 // in a different order each day. Layouts with several slides are never
@@ -46,7 +47,7 @@ if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 const send = args.includes("--send");
 const sampleDays = Number(opt("--sample") ?? 0);
 const scanFile = opt("--scan");
-const count = Number(opt("--count") ?? 3);
+const count = Number(opt("--count") ?? 4);
 
 const historyPath = join(here, "data", "history.json");
 const inboxPath = join(here, "data", "inbox.json");
@@ -103,6 +104,11 @@ let freshTrends = null;
 if (opt("--trends")) freshTrends = JSON.parse(readFileSync(opt("--trends"), "utf8"));
 else if (worker) freshTrends = await callWorker("GET", "/trends").catch((error) => { log(`No trend check available (${error.message})`); return null; });
 
+// How the posts so far have done: decides what is made more and less of.
+let results = null;
+if (opt("--results")) results = groups(JSON.parse(readFileSync(opt("--results"), "utf8")).rows);
+else if (worker) results = await callWorker("GET", "/results").then((r) => groups(r.rows)).catch((error) => { log(`No results available (${error.message})`); return null; });
+
 // A saved scan reuses its topics; calendar events are always read fresh.
 const trends = scanFile ? { ...JSON.parse(readFileSync(scanFile, "utf8")), events: upcomingEvents() } : await scan({ log, inbox });
 writeFileSync(join(here, "drafts-last-scan.json"), JSON.stringify(trends, null, 1));
@@ -125,7 +131,10 @@ for (let d = 0; d < days; d++) {
   // Calendar moments as seen from that day (a week ahead, Black Friday must not show after it has passed).
   const dayTrends = { ...trends, events: upcomingEvents(new Date(`${date}T06:00:00Z`)) };
   // Trend-style posts first (lib/trending.mjs); the older designs only fill gaps.
-  const trendPosts = onlyFormat ? [] : trendPlan({ date, idPrefix: label, count: extra || perDay, fresh: freshTrends, history: working, similarity, log, firstNumber: sampleDays ? 1 : firstNumber });
+  // New ideas in the same formats from Gemini (free), so there is always
+  // something new even when the daily trend check has not run.
+  const written = onlyFormat || !aiEnabled() ? [] : await writeTrendPosts({ examples: bankPosts(), recentHooks: working.slice(-45).map((p) => p.hook), learned: learned(results), problems, log });
+  const trendPosts = onlyFormat ? [] : trendPlan({ date, idPrefix: label, count: extra || perDay, fresh: freshTrends, written, results, history: working, similarity, log, firstNumber: sampleDays ? 1 : firstNumber });
   const gap = (extra || perDay) - trendPosts.length;
   let posts = gap <= 0 ? [] : plan({ date: label, count: gap, trends: dayTrends, history: working, log, firstNumber: (sampleDays ? 1 : firstNumber) + trendPosts.length });
   // Fresh wording from Gemini, when its key is set (templates otherwise).
@@ -167,7 +176,7 @@ for (let d = 0; d < days; d++) {
     writeFileSync(join(postDir, "caption.txt"), post.caption);
     writeFileSync(join(postDir, "post.json"), JSON.stringify({ ...post, format, files, video }, null, 1));
     log(`${label}  ${format.padEnd(8)} ${post.layout.padEnd(9)} ${post.audience.padEnd(8)} ${post.hook}  [${post.source}]  ${files.length} slide(s)`);
-    const entry = { id: post.id, date, key: post.key, idea: post.idea, layout: post.layout, format, audience: post.audience, hook: post.hook, sub: post.sub, source: post.source, caption: post.caption, slides: files.length, status: "draft" };
+    const entry = { id: post.id, date, key: post.key, idea: post.idea, layout: post.layout, format, audience: post.audience, labels: post.labels ?? labels({ ...post, format }), style: post.style, hook: post.hook, sub: post.sub, source: post.source, caption: post.caption, slides: files.length, status: "draft" };
     working.push(entry);
     if (telegram && !sampleDays) {
       if (worker) {
