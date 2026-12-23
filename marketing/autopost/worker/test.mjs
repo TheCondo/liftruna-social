@@ -28,7 +28,7 @@ globalThis.fetch = async (url, o = {}) => {
     return reply({ data: { posts: { edges: Array.from({ length: 12 }, (_, i) => ({ node: { id: `old${i}`, sentAt: ago(3 + i), metrics: [{ type: "views", value: i < 6 ? 1200 : 300 }, { type: "averageTimeWatched", value: i < 6 ? 6.04 : 1.5 }, { type: "reactions", value: 2 }] } })) } } });
   }
   if (url.includes("/insights")) return reply({ error: { message: "(#10) no permission" } }, 400);
-  if (url.includes("ids=")) return reply(Object.fromEntries(new URL(url).searchParams.get("ids").split(",").map((id) => [id, { like_count: 2, comments_count: 1 }])));
+  if (url.includes("/u/media?")) return reply({ data: Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, like_count: 2, comments_count: 1 })) });
   if (url.includes("media_publish")) return reply({ id: "ig1" });
   if (url.includes("/media")) { captionPosted = new URLSearchParams(o.body).get("caption") ?? captionPosted; return reply({ id: "container" }); }
   return reply({ status_code: "FINISHED", username: "liftruna" });

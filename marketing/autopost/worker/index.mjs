@@ -606,7 +606,8 @@ async function collectResults(env) {
   const ig = drafts.filter((d) => d.igMediaId).slice(-45);
   try {
     if (ig.length) {
-      const got = await instagram(env, "", { ids: ig.map((d) => d.igMediaId).join(","), fields: "like_count,comments_count" }, "GET");
+      const { data } = await instagram(env, `${env.IG_USER_ID}/media`, { fields: "id,like_count,comments_count", limit: "60" }, "GET");
+      const got = Object.fromEntries((data ?? []).map((m) => [m.id, m]));
       for (const d of ig) if (got[d.igMediaId]) rows.get(d.id).instagram = { ...rows.get(d.id).instagram, likes: got[d.igMediaId].like_count ?? 0, comments: got[d.igMediaId].comments_count ?? 0 };
     }
   } catch (error) { notes.push(`Instagram: ${String(error.message).slice(0, 150)}`); }
