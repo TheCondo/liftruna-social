@@ -64,6 +64,10 @@ assert.equal(read("a").tiktokBufferId, undefined); await ask("POST", "/buffer-to
 await ask("POST", "/post-now"); assert.match(captionPosted, /#LiftRuna #/); assert.equal(captionPosted.match(/#\w+/g).length, 5);
 await ask("POST", "/post-now"); assert.equal(captionPosted.match(/#\w+/g).length, 5);
 
+// #fyp typed into a caption: on TikTok once, never on Instagram.
+kv.set("draft:0", JSON.stringify(draft("0", { status: "approved", createdAt: ago(9), caption: "Hi LiftRuna #fyp\n\n#fyp #gymlife #FYP" })));
+await ask("POST", "/post-now"); assert.equal(captionPosted, "Hi LiftRuna\n\n#gymlife");
+
 // Results: collected, kept, scored, and said in plain words.
 for (let i = 0; i < 12; i++) kv.set(`draft:z${i}`, JSON.stringify(draft(`z${i}`, { status: "posted", tiktokBufferId: `old${i}`, tiktokBatchedAt: "x", igMediaId: `m${i}`, labels: { look: i < 6 ? "animated" : "real footage", format: "video", audience: "trainers" } })));
 const got = await (await ask("POST", "/results")).json();

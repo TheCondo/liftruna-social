@@ -2,6 +2,8 @@
 // and TikTok are reported to allow at most 5 on a post (checked 23 Dec 2026),
 // so each gets 5 that fit it. #fyp is first on every TikTok (Connor, 23 Dec 2026).
 export const LIMIT = 5;
+// Never on Instagram or Facebook (Connor, 23 Dec 2026), even when typed into a caption.
+const TIKTOK_ONLY = /^#(fyp|foryou|foryoupage)$/i;
 const POOL = {
   instagram: {
     trainers: ["#personaltrainer", "#onlinecoach", "#fitnesscoach", "#personaltraineruk", "#ptlife", "#strengthcoach"],
@@ -29,11 +31,11 @@ export const instagramTags = (p, seed = p.id) => forPost("instagram", p, ["#Lift
 export const tiktokTags = (p, seed = p.id) => forPost("tiktok", p, ["#fyp", "#liftruna"], seed);
 
 const isTag = (l) => l.trim().startsWith("#");
-export const withoutTags = (caption) => String(caption).split("\n").filter((l) => !isTag(l)).join("\n").replace(/#(\w+)/g, "$1").trim();
+export const withoutTags = (caption) => String(caption).split("\n").filter((l) => !isTag(l)).join("\n").replace(/#(fyp|foryou|foryoupage)\b/gi, "").replace(/#(\w+)/g, "$1").trim();
 // The captions as they are posted. Instagram and Facebook keep the caption's
 // own hashtags (at most 5), or get ours when it has none.
 export function instagramCaption(p) {
-  const own = [...new Set(String(p.caption).match(/#\w+/g) ?? [])].slice(0, LIMIT);
+  const own = [...new Set(String(p.caption).match(/#\w+/g) ?? [])].filter((t) => !TIKTOK_ONLY.test(t)).slice(0, LIMIT);
   return `${withoutTags(p.caption)}\n\n${(own.length ? own : instagramTags(p)).join(" ")}`;
 }
 export const tiktokCaption = (p) => `${withoutTags(p.caption)}\n\n${tiktokTags(p).join(" ")}`;
