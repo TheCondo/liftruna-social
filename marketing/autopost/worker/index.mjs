@@ -588,6 +588,18 @@ const worker = {
       await env.POSTS.put(`img:${parts[1]}:${Number(parts[3])}`, await req.arrayBuffer(), { expirationTtl: 60 * 60 * 24 * 30 });
       return json({ ok: true });
     }
+    // Background music: private, because the licence does not allow sharing
+    // the tracks as files. Only the video maker, with the secret, reads them.
+    if (parts[0] === "music" && parts.length === 2 && /^[a-z0-9-]+\.mp3$/.test(parts[1])) {
+      if (req.method === "PUT") {
+        await env.POSTS.put(`music:${parts[1]}`, await req.arrayBuffer());
+        return json({ ok: true });
+      }
+      if (req.method === "GET") {
+        const track = await env.POSTS.get(`music:${parts[1]}`, "arrayBuffer");
+        return track ? new Response(track, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, no-store" } }) : notFound();
+      }
+    }
     if (req.method === "GET" && url.pathname === "/state") {
       return json({ drafts: await allDrafts(env), inbox: (await env.POSTS.get("inbox", "json")) ?? [] });
     }

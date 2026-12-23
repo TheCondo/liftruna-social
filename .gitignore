@@ -12,3 +12,8 @@ marketing/autopost/data/telegram-state.json
 marketing/autopost/worker/.wrangler/
 marketing/autopost/worker/.dev.vars
 marketing/footage/raw/
+# Music tracks: licensed for use in videos, not for sharing as files, and this
+# repository is public. They live in the Worker storage (see music/README.md).
+marketing/autopost/music/*.mp3
+marketing/autopost/music/*.wav
+marketing/autopost/music/*.m4a

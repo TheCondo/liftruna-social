@@ -7,13 +7,17 @@
 //   5. for questions: A or B cards slam in,
 //   6. end card: logo, "DM us BETA", liftruna.com.
 // Built as an animated web page, recorded frame by frame (30 fps) with the
-// browser the tests use, then joined with FFmpeg (silent track, so a trending
-// sound can be added by hand on TikTok). Same method as marketing/tiktok.
+// browser the tests use, then joined with FFmpeg. Since 13 Dec 2026 each scene
+// has a voiceover line (lib/voice.mjs) and lasts as long as its line; with
+// VOICE=off the track is silent as before. Same method as marketing/tiktok.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
+import { makeVoice, voiceLines } from "./voice.mjs";
+import { makeSfx } from "./sfx.mjs";
+import { pickMusic } from "./music.mjs";
 
 const bank = JSON.parse(readFileSync(new URL("../data/ideas.json", import.meta.url), "utf8"));
 const source = fileURLToPath(new URL("../../tiktok/source/", import.meta.url));
@@ -69,7 +73,7 @@ function beats(post) {
   return post.audience === "trainers" ? ["Plans.", "Bookings.", "Messages.", "One app."] : ["Train.", "Share.", "Get support.", "Together."];
 }
 
-export function reelHtml(post) {
+export function reelHtml(post, voice = null) {
   const words = esc(post.hook).split(/\s+/).map((w, i) => `<span class="w" style="--i:${i}">${w}</span>`).join(" ");
   const subLines = (post.sub || (post.eventName ? `${post.days} days to ${post.eventName}` : ""))
     .split(/(?<=[.?!])\s+/)
@@ -88,6 +92,11 @@ export function reelHtml(post) {
     cta: esc(post.ctaShort || "DM us BETA"),
     ctaLine: esc(post.cta ?? ""),
   };
+  // Seconds of each voice line (0 when there is no voice).
+  const sec = (v) => (v ? v.seconds : 0);
+  const V = voice
+    ? { hook: sec(voice.hook), countdown: sec(voice.countdown), sub: sec(voice.sub), scenes: (voice.scenes ?? []).map(sec), beats: (voice.beats ?? []).map(sec), options: sec(voice.options), end: sec(voice.end) }
+    : { hook: 0, countdown: 0, sub: 0, scenes: [], beats: [], options: 0, end: 0 };
   return `<!doctype html><html><head><meta charset="utf-8"><base href="${base}"><link rel="stylesheet" href="base.css"><style>
 html, body { width: 1080px; height: 1920px; }
 .scene { position: absolute; inset: 0; opacity: 0; }
@@ -134,6 +143,14 @@ html, body { width: 1080px; height: 1920px; }
 <script>
 const D = ${JSON.stringify(data)};
 const HOOK = ${JSON.stringify(words)};
+const V = ${JSON.stringify(V)};
+// When each voice line starts: [name, seconds]. Read by makeReel for the sound.
+const CUES = [];
+const cue = (name, at, secs) => { if (secs) CUES.push([name, Number((at + .15).toFixed(3))]); };
+// Sound effects: [name, seconds, loudness].
+const SFX = [];
+const sfx = (name, at, gain = 1) => SFX.push([name, Number(Math.max(0, at).toFixed(3)), gain]);
+const fit = (min, secs, pad = .4) => Math.max(min, secs ? secs + pad : 0);
 const stage = document.getElementById("stage");
 const ease = "cubic-bezier(.2,.8,.2,1)";
 const anim = (el, frames, start, dur, opts = {}) => el.animate(frames, { delay: start * 1000, duration: dur * 1000, fill: "both", easing: ease, ...opts });
@@ -145,9 +162,11 @@ let t = 0;
 {
   const el = add('<div class="center"><div class="eyebrow">' + D.eyebrow + '</div><div class="hook">' + HOOK + '</div></div>');
   const n = el.querySelectorAll(".w").length;
-  const d = Math.max(3.2, 1.2 + n * 0.28);
+  const d = fit(Math.max(3.2, 1.2 + n * 0.28), V.hook);
+  cue("hook", t, V.hook);
   show(el, t, d, .2);
   anim(el.querySelector(".eyebrow"), [{ opacity: 0, transform: "translateY(20px)" }, { opacity: 1, transform: "none" }], t, .5);
+  el.querySelectorAll(".w").forEach((w, i) => sfx("tick", t + .25 + i * .26 + .2, .7));
   el.querySelectorAll(".w").forEach((w, i) => anim(w, [{ opacity: 0, transform: "scale(1.8)" }, { opacity: 1, transform: "scale(.96)", offset: .7 }, { opacity: 1, transform: "none" }], t + .25 + i * .26, .45));
   anim(el.querySelector(".hook"), [{ transform: "scale(1)" }, { transform: "scale(1.06)" }], t, d + .2, { easing: "linear" });
   t += d;
@@ -156,14 +175,20 @@ let t = 0;
 // 2. Countdown or the promise, line by line.
 if (D.days != null && D.eventName) {
   const el = add('<div class="center"><div class="count grad">' + D.days + '</div><div class="line">days to ' + D.eventName + '</div></div>');
-  show(el, t, 3);
+  const d = fit(3, V.countdown);
+  cue("countdown", t, V.countdown);
+  sfx("whoosh", t - .25, .8);
+  sfx("hit", t + .4);
+  show(el, t, d);
   anim(el.querySelector(".count"), [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1.08)", offset: .6 }, { opacity: 1, transform: "none" }], t + .1, .7);
   anim(el.querySelector(".line"), [{ opacity: 0, transform: "translateY(40px)" }, { opacity: 1, transform: "none" }], t + .5, .6);
-  t += 3;
+  t += d;
 }
 if (D.subLines.length) {
   const el = add('<div class="center">' + D.subLines.map((l) => '<div class="line">' + l + '</div>').join("") + '</div>');
-  const d = 1.4 + D.subLines.length * 1.1;
+  const d = fit(1.4 + D.subLines.length * 1.1, V.sub);
+  cue("sub", t, V.sub);
+  sfx("whoosh", t - .25, .8);
   show(el, t, d);
   el.querySelectorAll(".line").forEach((l, i) => anim(l, [{ opacity: 0, transform: "translateY(60px)", filter: "blur(8px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }], t + .2 + i * .9, .6));
   t += d;
@@ -173,7 +198,10 @@ if (D.subLines.length) {
 D.scenes.forEach((s, i) => {
   const left = i % 2 === 0;
   // Real app footage (marketing/footage/clips), played at a brisk pace.
-  const d = s.seconds;
+  const d = V.scenes[i] ? Math.max(3.2, V.scenes[i] + .5) : s.seconds; // with a voice, the line sets the pace
+  cue("scenes-" + i, t, V.scenes[i]);
+  sfx("whoosh", t - .2);
+  sfx("pop", t + 1.6 + .3, .9);
   const el = add('<div class="head"><div class="title">' + s.title + '</div><div class="desc">' + s.line + '</div></div>' +
     '<div class="phone"><div class="screen">' +
     (s.video ? '<video muted playsinline preload="auto" src="' + s.video + '" data-start="' + t + '" data-rate="' + s.rate + '"></video>' : '<img src="' + s.img + '">') +
@@ -194,16 +222,23 @@ D.scenes.forEach((s, i) => {
 D.beats.forEach((b, i) => {
   const el = add(b, "beat");
   el.classList.add(i % 2 ? "grad" : "x");
-  anim(el, [{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "scale(1)", offset: .25 }, { opacity: 1, transform: "scale(.97)", offset: .9 }, { opacity: 0, transform: "scale(.95)" }], t, .95, { easing: "linear", fill: "none" });
-  t += .95;
+  const d = fit(.95, V.beats[i], .25);
+  cue("beats-" + i, t - .1, V.beats[i]);
+  sfx("hit", t, .6);
+  anim(el, [{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "scale(1)", offset: .25 }, { opacity: 1, transform: "scale(.97)", offset: .9 }, { opacity: 0, transform: "scale(.95)" }], t, d, { easing: "linear", fill: "none" });
+  t += d;
 });
 
 // 5. Questions: A or B.
 if (D.options) {
   const el = add('<div class="center"><div class="line">Which one are you?</div><div class="opts"><div class="opt"><b class="grad">A</b><span>' + D.options[0] + '</span></div><div class="opt"><b class="grad">B</b><span>' + D.options[1] + '</span></div></div><div class="ctaline">Comment A or B</div></div>');
-  show(el, t, 4);
+  const d = fit(4, V.options);
+  cue("options", t, V.options);
+  sfx("whoosh", t - .25, .8);
+  [0, 1].forEach((k) => sfx("pop", t + .3 + k * .35 + .35));
+  show(el, t, d);
   el.querySelectorAll(".opt").forEach((o, i) => anim(o, [{ opacity: 0, transform: "translateY(200px) scale(.8)" }, { opacity: 1, transform: "none" }], t + .3 + i * .35, .6));
-  t += 4;
+  t += d;
 }
 
 // 6. End card.
@@ -211,7 +246,11 @@ if (D.options) {
   const el = add('<div class="center end"><img class="biglogo" src="logo.png"><div class="cta grad">' + D.cta + '</div><div class="ctaline">' + D.ctaLine + '</div><span class="pill">CLOSED BETA</span><div class="url">liftruna.com</div></div>');
   anim(el, [{ opacity: 0 }, { opacity: 1 }], t, .35, { easing: "linear" });
   [...el.querySelector(".center").children].forEach((c, k) => anim(c, [{ opacity: 0, transform: "translateY(50px) scale(.95)" }, { opacity: 1, transform: "none" }], t + .15 + k * .2, .7));
-  t += 4.2;
+  cue("end", t + .2, V.end);
+  sfx("shimmer", t - .7, .9);
+  sfx("hit", t + .15, .7);
+  sfx("pop", t + .75, .8);
+  t += fit(4.2, V.end, 1.2);
 }
 
 const total = t;
@@ -220,6 +259,8 @@ anim(document.getElementById("g1"), [{ transform: "translate(0,0)" }, { transfor
 anim(document.getElementById("g2"), [{ transform: "translate(0,0)" }, { transform: "translate(160px,-120px)" }], 0, total, { easing: "ease-in-out" });
 anim(document.getElementById("g3"), [{ transform: "translate(0,0)" }, { transform: "translate(-140px,180px)" }], 0, total, { easing: "ease-in-out" });
 window.TOTAL = total;
+window.CUES = CUES;
+window.SFX = SFX;
 // Moves everything to a moment: animations, and each clip to its own time
 // (waiting until the browser has drawn that video frame).
 window.seek = async (sec) => {
@@ -234,13 +275,16 @@ window.seek = async (sec) => {
 }
 
 export async function makeReel(post, dir) {
+  const voice = await makeVoice(voiceLines(post, scenesFor(post), beats(post)), dir);
   const html = join(dir, "reel.html");
-  writeFileSync(html, reelHtml(post));
+  writeFileSync(html, reelHtml(post, voice));
   const frames = join(dir, "frames");
   rmSync(frames, { recursive: true, force: true });
   mkdirSync(frames, { recursive: true });
   const browser = await chromium.launch();
   let total;
+  let cues = [];
+  let effects = [];
   try {
     const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
     await page.goto(`file:///${html.replaceAll("\\", "/")}`);
@@ -254,6 +298,8 @@ export async function makeReel(post, dir) {
     ]));
     if (!loaded) throw new Error("The app clips would not load in the browser");
     total = await page.evaluate(() => window.TOTAL);
+    cues = await page.evaluate(() => window.CUES);
+    effects = await page.evaluate(() => window.SFX);
     const n = Math.round(total * FPS);
     for (let i = 0; i < n; i++) {
       await page.evaluate((s) => window.seek(s), i / FPS);
@@ -263,11 +309,46 @@ export async function makeReel(post, dir) {
     await browser.close();
   }
   const out = join(dir, "video.mp4");
+  // The sound: voice lines (when on), the effects, and a music bed when the
+  // music folder has tracks, over silence the length of the video.
+  const lineFile = (name) => {
+    const [k, i] = name.split("-");
+    const v = i == null ? voice?.[k] : voice?.[k]?.[Number(i)];
+    return v?.file;
+  };
+  const fx = process.env.REEL_SFX === "off" ? {} : makeSfx(dir);
+  const placed = [
+    ...cues.map(([name, at]) => ({ file: lineFile(name), at, gain: 1, voice: true })),
+    ...effects.map(([name, at, gain]) => ({ file: fx[name], at, gain: gain * 0.12, voice: false })),
+  ].filter((c) => c.file && c.at < total);
+  const track = await pickMusic(post);
+  const inputs = [...placed.flatMap((c) => ["-i", c.file]), ...(track ? ["-ss", String(track.start), "-stream_loop", "-1", "-i", track.file] : [])];
+  const parts = placed.map((c, k) => `[${k + 2}:a]aresample=44100,aformat=channel_layouts=stereo,volume=${c.gain.toFixed(2)},adelay=${Math.round(c.at * 1000)}:all=1[s${k}]`);
+  const fxLabels = placed.map((c, k) => (c.voice ? null : `[s${k}]`)).filter(Boolean);
+  const voiceLabels = placed.map((c, k) => (c.voice ? `[s${k}]` : null)).filter(Boolean);
+  const labels = [...fxLabels];
+  // The voice lines become one track; when there is music, a copy of it
+  // pushes the music down while someone is speaking ("ducking").
+  if (voiceLabels.length) {
+    parts.push(`${voiceLabels.join("")}amix=inputs=${voiceLabels.length}:duration=longest:normalize=0${track ? ",asplit=2[vo][vkey]" : "[vo]"}`);
+    labels.push("[vo]");
+  }
+  if (track) {
+    // Music sits well under everything: quieter still with a voice, and
+    // ducked a further ~10 dB while the voice speaks.
+    const fadeOut = Math.max(0, total - 1.8).toFixed(2);
+    parts.push(`[${placed.length + 2}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${total.toFixed(2)},loudnorm=I=-16:TP=-2,aresample=44100,volume=${voiceLabels.length ? 0.22 : 0.3},afade=t=in:d=0.6,afade=t=out:st=${fadeOut}:d=1.8${voiceLabels.length ? "[m0]" : "[m]"}`);
+    if (voiceLabels.length) parts.push("[m0][vkey]sidechaincompress=threshold=0.015:ratio=10:attack=15:release=400:makeup=1[m]");
+    labels.push("[m]");
+  }
+  const level = voiceLabels.length ? "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100" : track ? "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100" : "alimiter=limit=0.7";
+  const filter = labels.length ? parts.join(";") + `;[1:a]${labels.join("")}amix=inputs=${labels.length + 1}:duration=first:normalize=0,${level}[aout]` : null;
   const run = spawnSync(
     process.env.FFMPEG_PATH || "ffmpeg",
-    ["-y", "-framerate", String(FPS), "-i", join(frames, "%05d.jpg"), "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+    ["-y", "-framerate", String(FPS), "-i", join(frames, "%05d.jpg"), "-f", "lavfi", "-t", String(total), "-i", "anullsrc=r=44100:cl=stereo", ...inputs,
+      ...(filter ? ["-filter_complex", filter, "-map", "0:v", "-map", "[aout]"] : ["-map", "0:v", "-map", "1:a"]),
       "-shortest", "-c:v", "libx264", "-profile:v", "high", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
-      "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out],
+      "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out],
     { encoding: "utf8" },
   );
   if (run.status !== 0) throw new Error(`FFmpeg failed: ${(run.stderr || "").split("\n").slice(-6).join("\n")}`);
