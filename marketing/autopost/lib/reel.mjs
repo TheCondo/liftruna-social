@@ -12,6 +12,7 @@
 // VOICE=off the track is silent as before. Same method as marketing/tiktok.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
@@ -286,25 +287,32 @@ export async function makeReel(post, dir) {
   let cues = [];
   let effects = [];
   try {
-    const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
-    await page.goto(`file:///${html.replaceAll("\\", "/")}`);
-    await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(300);
-    // Every clip loaded before recording starts.
-    // Every clip loaded before recording starts; give up after 30 s rather than hang.
-    const loaded = await page.evaluate(() => Promise.race([
-      Promise.all([...document.querySelectorAll("video")].map((v) => (v.readyState >= 2 ? null : new Promise((r) => v.addEventListener("loadeddata", r, { once: true }))))).then(() => true),
-      new Promise((r) => setTimeout(() => r(false), 30000)),
-    ]));
-    if (!loaded) throw new Error("The app clips would not load in the browser");
-    total = await page.evaluate(() => window.TOTAL);
-    cues = await page.evaluate(() => window.CUES);
-    effects = await page.evaluate(() => window.SFX);
+    const open = async () => {
+      const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+      await page.goto(`file:///${html.replaceAll("\\", "/")}`);
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(300);
+      // Every clip loaded before recording starts; give up after 30 s rather than hang.
+      const loaded = await page.evaluate(() => Promise.race([
+        Promise.all([...document.querySelectorAll("video")].map((v) => (v.readyState >= 2 ? null : new Promise((r) => v.addEventListener("loadeddata", r, { once: true }))))).then(() => true),
+        new Promise((r) => setTimeout(() => r(false), 30000)),
+      ]));
+      if (!loaded) throw new Error("The app clips would not load in the browser");
+      return page;
+    };
+    // Several pages record different stretches of the video at once.
+    const pages = await Promise.all(Array.from({ length: Number(process.env.REEL_PAGES) || Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2))) }, open));
+    total = await pages[0].evaluate(() => window.TOTAL);
+    cues = await pages[0].evaluate(() => window.CUES);
+    effects = await pages[0].evaluate(() => window.SFX);
     const n = Math.round(total * FPS);
-    for (let i = 0; i < n; i++) {
-      await page.evaluate((s) => window.seek(s), i / FPS);
-      await page.screenshot({ path: join(frames, `${String(i).padStart(5, "0")}.jpg`), type: "jpeg", quality: 90 });
-    }
+    const share = Math.ceil(n / pages.length);
+    await Promise.all(pages.map(async (page, k) => {
+      for (let i = k * share; i < Math.min(n, (k + 1) * share); i++) {
+        await page.evaluate((t) => window.seek(t), i / FPS);
+        await page.screenshot({ path: join(frames, `${String(i).padStart(5, "0")}.jpg`), type: "jpeg", quality: 90 });
+      }
+    }));
   } finally {
     await browser.close();
   }
