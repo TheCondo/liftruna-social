@@ -45,7 +45,7 @@ Drafts land in `marketing/autopost/drafts/<date>/` (not in git): one folder per 
 - Meta app **LiftRuna Posts** (Business, development mode) in the free business portfolio **LiftRuna**, using **Unified login** (graph.facebook.com, API v27.0). Meta gives new apps only this route.
 - @liftruna is in the portfolio and is an Instagram Tester on the app. The configuration has no ad account.
 - The key (`IG_TOKEN`) is a system-user key. The Worker checks it daily and warns in Telegram if Meta stops accepting it.
-- **New key:** run Generate token in the Meta app, save it into `.env.local` with the Read-Host command, then run `node marketing/autopost/instagram-setup.mjs`.
+- **New key:** run Generate token in the Meta app, then `powershell -ExecutionPolicy Bypass -File marketing/autopost/new-instagram-key.ps1`. It checks the key and only then replaces the old one here and in the Worker.
 - **Pictures:** JPEG only (Meta's rule). The Worker shows them publicly only once a draft is approved.
 - **First post:** https://www.instagram.com/p/DgKUgg4ibuL/ (25 Nov 2026).
 
