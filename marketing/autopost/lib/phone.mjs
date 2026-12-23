@@ -1,6 +1,8 @@
-// A hand holding a phone in a gym, with the real LiftRuna app on its screen.
-// The hand was filmed against a plain grey wall with a green phone screen
-// (Pexels): the wall becomes a blurred gym clip, the green becomes the app.
+// The real LiftRuna app on a phone in real footage. Each clip (Pexels) was
+// filmed with a green phone screen in a real place, so the hands, the light
+// and the background are genuine; only the screen is replaced. Where the
+// screen is in every frame was worked out once (track-phones.mjs) and is kept
+// in data/phone-tracks.json.
 // The app side is either one of our own recordings (marketing/footage/clips,
 // demo accounts) or a lock screen with a notification worded exactly as the
 // app sends it (FitConnect migration 20261113120000_phone_notifications.sql).
@@ -11,8 +13,20 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = fileURLToPath(new URL("../", import.meta.url));
 const ffmpeg = () => process.env.FFMPEG_PATH || "ffmpeg";
-const W = 1080, H = 1920, FPS = 25;
-const SW = 585, SH = 1266; // the app's screen shape, at half the recording size
+export const W = 1080, H = 1920, FPS = 25;
+const SW = 720; // width the app is drawn at before it goes on the phone
+
+// The clips: how each is framed upright, how tall its screen is for its width,
+// how bright the app looks in that light, and the part a swipe picture uses.
+export const PHONES = {
+  court: { shows: "an athlete holding a phone on an indoor sports court, seen over the shoulder", frame: "crop=1215:2160:'max(0,1660-205*t)':0", tall: 16 / 9, light: 0.86, textTop: 70, grade: "eq=gamma=1.2:contrast=1.06" },
+  pov: { shows: "looking down at your own phone and tapping it, sitting in jeans and a jumper", frame: "transpose=1,transpose=1,crop=1300:2311:365:330", tall: 2.164, light: 1, textTop: 150, slideY: 330, despill: true },
+  road: { shows: "a phone held up on a path in a park", frame: "null", tall: 2.164, light: 1, textTop: 130, slideY: 110 },
+};
+export const frameFilter = (phone) => `fps=${FPS},${PHONES[phone].frame},scale=${W}:${H}:flags=lanczos,setsar=1`;
+export const usableSeconds = (phone) => tracks()[phone].length / FPS;
+let trackData;
+const tracks = () => (trackData ??= JSON.parse(readFileSync(join(here, "data/phone-tracks.json"), "utf8")));
 const src = (f) => pathToFileURL(join(here, f)).href;
 
 // Recordings of the app: where to start and how fast to play them.
@@ -29,7 +43,9 @@ export const SCREENS = {
 
 // The only notifications LiftRuna sends today, in its own words.
 const when = (date, days, time) => {
-  const d = new Date(Date.parse(date) + days * 86_400_000);
+  let d = new Date(Date.parse(date) + days * 86_400_000);
+  // Nobody books a 7am on Christmas Day, Boxing Day or New Year's Day.
+  while (["12-25", "12-26", "01-01"].includes(d.toISOString().slice(5, 10))) d = new Date(d.getTime() + 86_400_000);
   const part = (o) => d.toLocaleDateString("en-GB", { timeZone: "UTC", ...o });
   return `${part({ weekday: "short" })} ${part({ day: "numeric" })} ${part({ month: "short" }).slice(0, 3)} at ${time}`;
 };
@@ -40,7 +56,7 @@ export const NOTICES = {
   "message-trainer": () => ["New message", "From Jordan Reid"],
 };
 
-const card = ([title, body], width) => `<div style="width:${width}px;display:flex;gap:${width * 0.032}px;align-items:center;padding:${width * 0.034}px;border-radius:${width * 0.06}px;background:rgba(246,246,250,.95);color:#111;box-shadow:0 ${width * 0.01}px ${width * 0.05}px rgba(0,0,0,.35)">
+const card = ([title, body], width) => `<div style="width:${width}px;display:flex;gap:${width * 0.032}px;align-items:center;padding:${width * 0.034}px;border-radius:${width * 0.06}px;background:rgba(238,238,243,.9);color:#111;box-shadow:0 ${width * 0.01}px ${width * 0.05}px rgba(0,0,0,.35)">
 <img src="${src("data/app-icon.png")}" style="width:${width * 0.115}px;height:${width * 0.115}px;border-radius:${width * 0.027}px;flex:none"><div style="flex:1;min-width:0;font:500 ${width * 0.043}px/1.25 DMSans"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-weight:750">${title}</b><span style="color:#777;font-size:.82em">now</span></div>${body}<div style="color:#777;font-size:.82em">from LiftRuna</div></div></div>`;
 const page = (body, w, h, bg) => `<!doctype html><meta charset="utf-8"><style>@font-face{font-family:DMSans;src:url(${src("../tiktok/source/dmsans.woff2")});font-weight:100 1000}*{margin:0;box-sizing:border-box}html,body{width:${w}px;height:${h}px;overflow:hidden;background:${bg}}</style>${body}`;
 
@@ -49,9 +65,10 @@ export function noticeCard(kind, date, dir, name, width) {
   const h = Math.round(width * 0.27);
   return { w: width + 60, h: h + 60, item: { html: page(`<div style="padding:30px">${card(NOTICES[kind](date), width)}</div>`, width + 60, h + 60, "transparent"), file: join(dir, `${name}.png`), page: join(dir, `${name}.html`) } };
 }
-export function lockScreen(date, dir, name, time) {
+export function lockScreen(date, dir, name, time, phone, wallpaper) {
+  const SH = Math.round(SW * PHONES[phone].tall), k = SW / 585;
   const day = new Date(Date.parse(date)).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
-  const html = page(`<div style="position:absolute;inset:0;background:radial-gradient(120% 60% at 50% 0,#6d3fd6 0,#2a1a5e 45%,#0a0a18 100%);text-align:center;color:#fff;padding-top:120px"><div style="font:600 30px DMSans;opacity:.9">${day}</div><div style="font:700 132px/1.05 DMSans;letter-spacing:-.02em">${time}</div></div>`, SW, SH, "#0a0a18");
+  const html = page(`<div style="position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.05) 40%,rgba(0,0,0,.35)),url(${pathToFileURL(wallpaper).href}) center/cover;text-align:center;color:#fff;padding-top:${Math.round(SH * 0.095)}px"><div style="font:600 ${30 * k}px DMSans;opacity:.9">${day}</div><div style="font:700 ${132 * k}px/1.05 DMSans;letter-spacing:-.02em">${time}</div></div>`, SW, SH, "#0a0a18");
   return { w: SW, h: SH, item: { html, file: join(dir, `${name}.png`), page: join(dir, `${name}.html`) } };
 }
 
@@ -60,21 +77,29 @@ function run(args) {
   if (r.status !== 0) throw new Error(`FFmpeg failed: ${(r.stderr || String(r.error)).split("\n").slice(-6).join("\n")}`);
 }
 
-// What plays on the phone's screen. The recordings have no status bar, so the
-// app sits just below the camera notch.
-const BAR = 58;
-function screenVideo({ screen, lock, notice }, secs, out) {
-  const enc = ["-t", String(secs), "-r", String(FPS), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-pix_fmt", "yuv420p", out];
-  if (screen) {
+// What plays on the phone's screen. The recordings have no status bar, so on
+// a phone with a notch the app sits just below it; on the older phone the
+// bottom of the app is cut instead of squashing it.
+function screenVideo({ screen, lock, notice, tall }, secs, out) {
+  const SH = Math.round(SW * tall / 2) * 2, bar = tall > 2 ? Math.round(SH * 0.045) : 0;
+  const enc = ["-t", String(secs), "-r", String(FPS), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", "-pix_fmt", "yuv444p", out];
+  if (screen && notice) {
+    // The notification lands, then it is tapped and the app opens.
+    const wait = 2.6, one = `${out}-lock.mkv`, two = `${out}-app.mkv`;
+    screenVideo({ lock, notice, tall }, wait + 0.2, one); screenVideo({ screen, tall }, secs - wait, two);
+    run(["-i", one, "-i", two, "-filter_complex", `xfade=transition=fade:duration=0.2:offset=${wait}`, ...enc]);
+  } else if (screen) {
     const s = SCREENS[screen];
-    run(["-ss", String(s.start), "-i", join(here, "../footage/clips", `${screen}.mp4`), "-vf", `setpts=PTS/${s.speed},fps=${FPS},scale=${SW}:${SH - BAR},pad=${SW + 1}:${SH}:0:${BAR}:color=0x080912,crop=${SW - 1}:${SH}:0:0,tpad=stop_mode=clone:stop_duration=20`, ...enc]);
+    const size = tall > 2 ? `scale=${SW}:${SH - bar}:flags=lanczos` : `scale=${SW}:-2:flags=lanczos,crop=${SW}:${SH}:0:0`;
+    run(["-ss", String(s.start), "-i", join(here, "../footage/clips", `${screen}.mp4`), "-vf", `setpts=PTS/${s.speed},fps=${FPS},${size},pad=${SW}:${SH}:0:${bar}:color=0x080912,tpad=stop_mode=clone:stop_duration=20`, ...enc]);
   } else {
-    // The notification drops in after most of a second.
-    run(["-loop", "1", "-t", String(secs), "-i", lock, "-loop", "1", "-t", String(secs), "-i", notice, "-filter_complex", `[1:v]format=rgba,fade=in:st=0.7:d=0.25:alpha=1[n];[0:v][n]overlay=x=(W-w)/2:y='400-70*pow(max(0,1-(t-0.7)/0.35),2)',scale=${SW - 1}:${SH},fps=${FPS}`, ...enc]);
+    // The notification drops in after a second.
+    run(["-loop", "1", "-t", String(secs), "-i", lock, "-loop", "1", "-t", String(secs), "-i", notice, "-filter_complex", `[1:v]format=rgba,fade=in:st=1:d=0.2:alpha=1[n];[0:v]scale=${SW}:${SH}[l];[l][n]overlay=x=(W-w)/2:y='H*0.3-90*pow(max(0,1-(t-1)/0.35),2)',fps=${FPS}`, ...enc]);
   }
+  return SH;
 }
 
-function reader(args, size) {
+export function reader(args, size) {
   const p = spawn(ffmpeg(), ["-v", "error", ...args, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { stdio: ["ignore", "pipe", "ignore"] });
   const it = p.stdout[Symbol.asyncIterator]();
   let held = [], have = 0, last = null;
@@ -93,43 +118,6 @@ function reader(args, size) {
   };
 }
 
-// The straight line through the points, as x = a + b*y (or y = a + b*x).
-function line(points) {
-  // Leave out the worst quarter (fingers or a reflection over the edge).
-  const fit = (ps) => {
-    let n = ps.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
-    for (const [x, y] of ps) { sx += x; sy += y; sxx += x * x; sxy += x * y; }
-    const b = (n * sxy - sx * sy) / (n * sxx - sx * sx);
-    return [(sy - b * sx) / n, b];
-  };
-  const [a, b] = fit(points);
-  return fit([...points].sort((p, q) => Math.abs(p[1] - a - b * p[0]) - Math.abs(q[1] - a - b * q[0])).slice(0, Math.ceil(points.length * 0.75)));
-}
-
-const isGreen = (f, i) => f[i + 1] > 110 && f[i + 1] - Math.max(f[i], f[i + 2]) > 60;
-
-// The four corners of the green screen, from its straight edges.
-function corners(f) {
-  let x0 = W, x1 = 0, y0 = H, y1 = 0;
-  for (let y = 0; y < H; y += 4) for (let x = 0; x < W; x += 4) if (isGreen(f, (y * W + x) * 3)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  if (x1 - x0 < 100) return null;
-  const w = x1 - x0, h = y1 - y0, L = [], R = [], T = [], B = [];
-  const scan = (x, y, dx, dy, max) => { for (let k = 0; k < max; k++, x += dx, y += dy) if (x >= 0 && y >= 0 && x < W && y < H && isGreen(f, (y * W + x) * 3)) return [x, y]; return null; };
-  for (let k = 0.15; k <= 0.85; k += 0.02) {
-    const y = Math.round(y0 + h * k);
-    const l = scan(x0 - 8, y, 1, 0, w >> 1), r = scan(x1 + 8, y, -1, 0, w >> 1);
-    if (l) L.push([y, l[0]]); if (r) R.push([y, r[0] + 1]);
-  }
-  for (let k = 0.12; k <= 0.88; k += 0.02) {
-    const x = Math.round(x0 + w * k);
-    const b = scan(x, y1 + 8, 0, -1, h >> 2); if (b) B.push([x, b[1] + 1]);
-    if (k < 0.2 || k > 0.8) { const t = scan(x, y0 - 8, 0, 1, h >> 2); if (t) T.push([x, t[1]]); }
-  }
-  const l = line(L), r = line(R), t = line(T), b = line(B);
-  const meet = (v, z) => { const y = (z[0] + z[1] * v[0]) / (1 - z[1] * v[1]); return [v[0] + v[1] * y, y]; };
-  return [meet(l, t), meet(r, t), meet(r, b), meet(l, b)];
-}
-
 // The map from the picture back to the app's screen (unit square).
 function inverseMap([[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) {
   const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
@@ -140,66 +128,46 @@ function inverseMap([[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) {
 
 const ramp = (v, lo, hi) => (v <= lo ? 0 : v >= hi ? 1 : (v - lo) / (hi - lo));
 
-// How much of each point is hand or phone (0 to 255) and not the wall. Skin is
-// warmer than the wall and the phone is darker. Pale patches inside the hand
-// are filled in: only wall that reaches the picture's left side counts.
-const solid = new Uint8Array(W * H), wall = new Uint8Array(W * H), todo = new Int32Array(W * H);
-function cutOut(f) {
-  for (let p = 0, i = 0; p < solid.length; p++, i += 3) {
-    const r = f[i], g = f[i + 1], b = f[i + 2], hi = Math.max(r, g, b);
-    solid[p] = 255 * Math.max(ramp(r - b, 5, 18), ramp(g - Math.max(r, b), 12, 30), ramp(-hi, -118, -88));
-    wall[p] = 0;
-  }
-  let n = 0;
-  const add = (p) => { if (!wall[p] && solid[p] < 250) { wall[p] = 1; todo[n++] = p; } };
-  for (let y = 0; y < H; y++) add(y * W);
-  while (n) {
-    const p = todo[--n], x = p % W;
-    if (x) add(p - 1); if (x < W - 1) add(p + 1); if (p >= W) add(p - W); if (p < W * (H - 1)) add(p + W);
-  }
-  for (let p = 0; p < solid.length; p++) if (!wall[p]) solid[p] = 255;
-}
-
 // Makes the whole shot, as a silent video.
-export async function phoneShot({ hand, room, screen, lock, notice, secs, dir, name, slide = false }) {
-  const inner = join(dir, `${name}-screen.mp4`), out = join(dir, `${name}.mp4`);
-  screenVideo({ screen, lock, notice }, secs, inner);
-  const n = Math.round(secs * FPS), size = W * H * 3, sw = SW - 1;
-  const front = reader(["-ss", "1", "-t", String(secs), "-i", hand, "-vf", `crop=${slide ? "1180:2098:450:770" : "880:1564:620:1080"},scale=${W}:${H},fps=${FPS}`], size);
-  const back = reader(["-stream_loop", "-1", "-t", String(secs + 1), "-i", room, "-vf", `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},gblur=sigma=11,eq=brightness=-0.04,fps=${FPS}`], size);
-  const app = reader(["-i", inner], sw * SH * 3);
-  const enc = spawn(ffmpeg(), ["-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-r", String(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p", out], { stdio: ["pipe", "inherit", "inherit"] });
+export async function phoneShot({ file, phone, screen, lock, notice, secs, dir, name, from = 0 }) {
+  const P = PHONES[phone], T = tracks()[phone], inner = join(dir, `${name}-screen.mkv`), out = join(dir, `${name}.mkv`);
+  const SH = screenVideo({ screen, lock, notice, tall: P.tall }, secs, inner);
+  const n = Math.round(secs * FPS), size = W * H * 3, first = Math.round(from * FPS);
+  if (first + n > T.length) throw new Error(`phone shot: ${phone} has only ${(T.length / FPS).toFixed(1)}s`);
+  const front = reader(["-i", file, "-vf", `${frameFilter(phone)},trim=start_frame=${first},setpts=PTS-STARTPTS`, "-frames:v", String(n)], size);
+  const app = reader(["-i", inner], SW * SH * 3);
+  const enc = spawn(ffmpeg(), ["-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-r", String(FPS), "-i", "-", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", "-pix_fmt", "yuv420p", out], { stdio: ["pipe", "inherit", "inherit"] });
   const ended = new Promise((ok, no) => enc.on("close", (c) => (c ? no(new Error("phone shot could not be saved")) : ok())));
-  let quad = null;
   for (let k = 0; k < n; k++) {
-    const [f, g, s] = [await front.next(), await back.next(), await app.next()];
-    if (!f || !g || !s) throw new Error("phone shot: a clip had no pictures");
-    const q = corners(f) ?? quad;
-    if (!q) throw new Error("phone shot: no green screen found");
-    // A little smoothing keeps the app steady on the phone.
-    quad = quad ? quad.map((p, i) => p.map((v, j) => v * 0.45 + q[i][j] * 0.55)) : q;
-    const m = inverseMap(quad), o = Buffer.allocUnsafe(size);
-    cutOut(f);
-    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 3) {
-      const r = f[i], gr = f[i + 1], b = f[i + 2];
-      const spill = gr - Math.max(r, b);
-      const green = ramp(spill, 12, 60);
-      const keep = solid[y * W + x] / 255;
-      const cg = spill > 0 ? Math.max(r, b) : gr;
-      let p0 = g[i] + (r - g[i]) * keep, p1 = g[i + 1] + (cg - g[i + 1]) * keep, p2 = g[i + 2] + (b - g[i + 2]) * keep;
-      if (green > 0) {
-        const z = m[6] * x + m[7] * y + m[8];
-        let u = (m[0] * x + m[1] * y + m[2]) / z * sw - 0.5, v = (m[3] * x + m[4] * y + m[5]) / z * SH - 0.5;
-        u = u < 0 ? 0 : u > sw - 1.01 ? sw - 1.01 : u; v = v < 0 ? 0 : v > SH - 1.01 ? SH - 1.01 : v;
-        const ui = u | 0, vi = v | 0, fu = u - ui, fv = v - vi, j = (vi * sw + ui) * 3, jd = j + sw * 3;
-        const at = (c) => (s[j + c] * (1 - fu) + s[j + 3 + c] * fu) * (1 - fv) + (s[jd + c] * (1 - fu) + s[jd + 3 + c] * fu) * fv;
-        p0 += (at(0) - p0) * green; p1 += (at(1) - p1) * green; p2 += (at(2) - p2) * green;
+    const f = await front.next(), s = await app.next();
+    if (!f || !s) throw new Error("phone shot: a clip had no pictures");
+    const o = Buffer.from(f), { q, ref: [spill0, green0, low0] } = T[first + k], m = inverseMap(q);
+    // The green screen lights up nearby fingers: take that tint out.
+    if (P.despill) for (let i = 0; i < size; i += 3) { const most = (f[i] + f[i + 2]) / 2 + 3; if (f[i + 1] > most) o[i + 1] = most; }
+    const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
+    const x0 = Math.max(0, Math.floor(Math.min(...xs)) - 8), x1 = Math.min(W - 1, Math.ceil(Math.max(...xs)) + 8), y0 = Math.max(0, Math.floor(Math.min(...ys)) - 8), y1 = Math.min(H - 1, Math.ceil(Math.max(...ys)) + 8);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const z = m[6] * x + m[7] * y + m[8], uu = (m[0] * x + m[1] * y + m[2]) / z, vv = (m[3] * x + m[4] * y + m[5]) / z;
+      if (uu < -0.015 || uu > 1.015 || vv < -0.01 || vv > 1.01) continue;
+      const i = (y * W + x) * 3, r = f[i], g = f[i + 1], b = f[i + 2], hi = Math.max(r, b), spill = g - hi;
+      if (spill <= 0) continue;
+      const on = ramp(spill / spill0, 0.1, 0.5);
+      // What is left of the hand or the phone's edge once the green is out.
+      const e0 = r, e1 = P.despill ? (r + b) / 2 : hi, e2 = b;
+      let u = uu * SW - 0.5, v = vv * SH - 0.5;
+      u = u < 0 ? 0 : u > SW - 1.01 ? SW - 1.01 : u; v = v < 0 ? 0 : v > SH - 1.01 ? SH - 1.01 : v;
+      const ui = u | 0, vi = v | 0, fu = u - ui, fv = v - vi, j = (vi * SW + ui) * 3, jd = j + SW * 3;
+      // The glass: the room's light falling on it, and its reflections.
+      const shade = Math.min(1.12, Math.max(0.7, g / green0)) * P.light, shine = Math.max(0, Math.min(r, b) - low0 - 4) * 0.8 + 7;
+      for (let c = 0; c < 3; c++) {
+        const px = (s[j + c] * (1 - fu) + s[j + 3 + c] * fu) * (1 - fv) + (s[jd + c] * (1 - fu) + s[jd + 3 + c] * fu) * fv;
+        const e = c === 0 ? e0 : c === 1 ? e1 : e2;
+        o[i + c] = Math.min(255, e * (1 - on) + (px * shade + shine) * on);
       }
-      o[i] = p0; o[i + 1] = p1; o[i + 2] = p2;
     }
     if (!enc.stdin.write(o)) await new Promise((ok) => enc.stdin.once("drain", ok));
   }
-  enc.stdin.end(); front.stop(); back.stop(); app.stop();
+  enc.stdin.end(); front.stop(); app.stop();
   await ended;
   return out;
 }

@@ -7,14 +7,21 @@
    "audience": "trainers",
    "beats": [
     {
-     "text": "POV: a client books while you're getting your own session in",
-     "clip": "between-sets",
-     "notice": "booking-request"
+     "text": "POV: you're mid-session and a client wants to book in",
+     "clip": "coach-watching",
+     "secs": 4.2
     },
     {
-     "text": "one tap. back to it.",
+     "text": "one buzz. one tap.",
+     "phone": "court",
+     "notice": "booking-request",
      "screen": "confirm",
-     "room": "empty-gym"
+     "time": "10:24"
+    },
+    {
+     "text": "back to it.",
+     "clip": "between-sets",
+     "secs": 3.4
     }
    ],
    "caption": "Your client picks a free time, you get a notification, you tap Confirm. That's the whole conversation.\n\nLiftRuna is in closed beta for UK personal trainers.",
@@ -26,19 +33,27 @@
    "audience": "everyone",
    "beats": [
     {
-     "text": "when your trainer confirms the 7am you asked for at midnight",
-     "clip": "gym-bag-phone",
-     "notice": "booking-confirmed"
+     "text": "me at 11pm, feeling motivated:",
+     "phone": "pov",
+     "screen": "booking",
+     "secs": 5.4
     },
     {
-     "text": "no backing out now 😅",
+     "text": "my trainer, somehow still awake:",
+     "phone": "court",
      "notice": "booking-confirmed",
-     "room": "neon-gym",
-     "time": "06:12"
+     "time": "23:04",
+     "secs": 3.8
+    },
+    {
+     "text": "me at 6:45am:",
+     "clip": "walking-in",
+     "secs": 4.4,
+     "at": 2
     }
    ],
-   "caption": "Midnight you made promises. 7am you has to keep them.\n\nBook your sessions with your trainer on LiftRuna. In closed beta in the UK.",
-   "inspiredBy": "'POV' text over real footage, then the reveal"
+   "caption": "11pm you makes promises. 6:45am you has to keep them.\n\nBook your sessions with your trainer on LiftRuna. In closed beta in the UK.",
+   "inspiredBy": "setup line, then the punchline shot"
   },
   {
    "format": "video",
@@ -47,12 +62,20 @@
    "beats": [
     {
      "text": "me: \"I'll send your plan over tonight\"",
-     "clip": "coach-explaining"
+     "clip": "coach-explaining",
+     "secs": 4
     },
     {
      "text": "also me, before they've left the gym:",
+     "phone": "court",
      "screen": "plan",
-     "room": "plate-closeup"
+     "secs": 6
+    },
+    {
+     "text": "them, next session:",
+     "clip": "coach-watching",
+     "secs": 4.2,
+     "at": 2
     }
    ],
    "caption": "Build the plan once, give it to your client, done. No spreadsheets, no screenshots.\n\nLiftRuna is in closed beta for UK personal trainers.",
@@ -64,18 +87,30 @@
    "audience": "everyone",
    "beats": [
     {
-     "text": "saying it's a rest day",
+     "text": "telling everyone it's a rest day",
      "clip": "warm-up-phone",
-     "notice": "message-trainer"
+     "secs": 3.8
     },
     {
-     "text": "your trainer has entered the chat",
+     "text": "my trainer:",
+     "phone": "pov",
      "notice": "message-trainer",
-     "room": "empty-gym",
-     "time": "17:32"
+     "time": "17:32",
+     "secs": 4
+    },
+    {
+     "text": "how did they know",
+     "clip": "texting-in-gym",
+     "secs": 3.4
+    },
+    {
+     "text": "fine. see you at 6.",
+     "clip": "walking-in",
+     "secs": 3.8,
+     "at": 3
     }
    ],
-   "caption": "They always know.\n\nMessages between you and your trainer, all in one place on LiftRuna. In closed beta in the UK.",
+   "caption": "They always know.\n\nYou and your trainer, all in one place on LiftRuna. In closed beta in the UK.",
    "inspiredBy": "setup line, then the punchline shot"
   },
   {
@@ -85,8 +120,19 @@
    "beats": [
     {
      "text": "me, 4 minutes after a 10k:",
+     "phone": "road",
      "screen": "feed",
-     "room": "neon-gym"
+     "secs": 6
+    },
+    {
+     "text": "my friends, seeing it:",
+     "clip": "laughing-at-screen",
+     "secs": 4
+    },
+    {
+     "text": "me, also bringing it up in person:",
+     "clip": "friends-chatting",
+     "secs": 4
     }
    ],
    "caption": "If you didn't post it, did it even happen?\n\nShare your training with people who get it, in the LiftRuna feed. In closed beta in the UK.",
@@ -98,13 +144,21 @@
    "audience": "trainers",
    "beats": [
     {
-     "text": "booking a client in, the old way: 14 messages",
-     "clip": "warm-up-phone"
+     "text": "booking a client in, the old way: \"does 6 work?\" \"no, 7?\" \"what about Thursday?\"",
+     "clip": "texting-in-gym",
+     "secs": 4.8
     },
     {
      "text": "booking a client in, now:",
+     "phone": "pov",
      "screen": "booking",
-     "room": "empty-gym"
+     "secs": 5.2
+    },
+    {
+     "text": "that's it. that's the whole chat.",
+     "phone": "court",
+     "screen": "confirm",
+     "secs": 5
     }
    ],
    "caption": "They see your free times, pick one, and you confirm it.\n\nLiftRuna is in closed beta for UK personal trainers.",
@@ -117,31 +171,31 @@
    "beats": [
     {
      "text": "a trainer's day, on one phone",
+     "phone": "pov",
      "screen": "trainer-home",
-     "room": "empty-gym",
      "at": 0.4
     },
     {
      "text": "06:45 a client wants the 7am",
-     "notice": "booking-request",
-     "room": "neon-gym"
+     "phone": "road",
+     "notice": "booking-request"
     },
     {
      "text": "06:46 confirmed",
+     "phone": "road",
      "screen": "confirm",
-     "room": "empty-gym",
      "at": 3.8
     },
     {
      "text": "10:15 new plan, straight to the client",
+     "phone": "pov",
      "screen": "plan",
-     "room": "plate-closeup",
      "at": 0.3
     },
     {
      "text": "13:00 new client, one link",
+     "phone": "road",
      "screen": "invite",
-     "room": "empty-gym",
      "at": 3
     }
    ],
@@ -159,20 +213,20 @@
     },
     {
      "text": "pick a time that suits you",
+     "phone": "pov",
      "screen": "booking",
-     "room": "empty-gym",
      "at": 2
     },
     {
-     "text": "get told the second it's confirmed",
-     "notice": "booking-confirmed",
-     "room": "neon-gym"
+     "text": "get told when it's confirmed",
+     "phone": "road",
+     "notice": "booking-confirmed"
     },
     {
      "text": "tell everyone about it",
+     "phone": "road",
      "screen": "feed",
-     "room": "plate-closeup",
-     "at": 4
+     "at": 4.4
     }
    ],
    "caption": "Book, train, share it. All in one app with your trainer.\n\nLiftRuna is in closed beta in the UK.",
