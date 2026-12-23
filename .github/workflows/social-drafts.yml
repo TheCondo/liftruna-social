@@ -1,9 +1,9 @@
 name: Social post drafts
 
 # Every evening at 18:00 UTC (Connor, 28 Nov 2026): scan what's topical, make
-# tomorrow's 3 drafts (a video, a swipe carousel and a single picture) and
+# tomorrow's 4 drafts (real-footage and cartoon videos, and a swipe post) and
 # send them to Connor in Telegram. Approved ones post the next day at 08:00,
-# 12:30 and 18:30. TikTok comes in the Worker's Sunday week plan. The
+# 12:30, 16:00 and 18:30, and on TikTok at the next free time. The
 # Cloudflare Worker then handles his taps and posts the approved ones, so no
 # computer needs to be on. This repository is public, so GitHub's minutes
 # are free and unlimited.
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       extra:
-        description: "Make this many extra drafts today (0 = the normal 3 for tomorrow)"
+        description: "Make this many extra drafts today (0 = the normal 4 for tomorrow)"
         default: "0"
 
 concurrency:

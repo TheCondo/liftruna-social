@@ -35,7 +35,7 @@ Drafts land in `marketing/autopost/drafts/<date>/` (not in git): one folder per 
 
 ## Cloudflare Worker (instant taps and posting)
 
-- `worker/index.mjs` runs on Cloudflare's free plan (no card). It answers Telegram taps straight away, stores drafts, slides and the trend inbox, and posts approved drafts at 08:00, 12:30 and 18:30 UTC.
+- `worker/index.mjs` runs on Cloudflare's free plan (no card). It answers Telegram taps straight away, stores drafts, slides and the trend inbox, and posts approved drafts at 08:00, 12:30, 16:00 and 18:30 UTC.
 - **Set up once:** Connor runs `npx wrangler@4 login`, then `node marketing/autopost/worker-setup.mjs`. That creates the storage, deploys the Worker, sets its secrets from `.env.local` and points the bot at it.
 - **After that:** `make-drafts.mjs --send` hands each draft to the Worker (`WORKER_URL`, `DRAFTS_SECRET`).
 - **Local test:** `npx wrangler@4 dev --local` in `worker/`, with fake keys in `worker/.dev.vars`, which is not in git.
@@ -49,11 +49,17 @@ Drafts land in `marketing/autopost/drafts/<date>/` (not in git): one folder per 
 - **Pictures:** JPEG only (Meta's rule). The Worker shows them publicly only once a draft is approved.
 - **First post:** https://www.instagram.com/p/DgKUgg4ibuL/ (25 Nov 2026).
 
-## TikTok (by hand, with a ready pack)
+## What gets made, and how it learns (23 Dec 2026)
 
-TikTok does not approve apps that post to their owner's own accounts, and does not let apps add logos or promotional text to content (developer guidelines, checked 25 Nov 2026), so TikTok is not posted automatically. When Connor approves a draft, the Worker also sends him a **TikTok pack** in Telegram: the video (or the photos, for photo mode) and a tap-to-copy caption with TikTok hashtags, plus a reminder to add a trending sound and switch on Content disclosure → Your brand. Posting it takes about a minute in the TikTok app.
+- **Kinds of post:** real footage with the app on a phone (`lib/phone.mjs`), cartoons with the real app on the character's phone (`lib/cartoon.mjs`, drawings in `lib/cartoon-scenes.js`) and swipe posts. `lib/trending.mjs` makes them and checks each one. Each day mixes one of each, plus one more.
+- **Where ideas come from:** the daily trend check (`TREND-CHECK.md`), new ideas from the free Gemini model, then `data/trend-bank.json`. The older designs only fill a gap.
+- **Hashtags:** `lib/hashtags.mjs`, 5 on each post; every TikTok starts with #fyp.
+- **Results:** each morning the Worker collects every post's figures (TikTok through Buffer; Instagram likes and comments, and views, saves and shares once the Meta key has `instagram_manage_insights`). `lib/results.mjs` scores posts at least 2 days old, mostly by how long people watch. Kinds that do well are picked more, and new kinds keep being tried. See them with `node marketing/autopost/trends-upload.mjs --results`. Connor gets a summary on Sundays at 21:00 UTC.
+- **Test the Worker** (everything outside is faked): see the top of `worker/test.mjs`.
 
-**Weekly TikTok batch:** every Sunday at 19:00 UTC the Worker sends a TikTok week plan: the approved posts not yet batched (approved in the last 14 days), laid out 3 a day from the next Monday at 08:00, 13:00 and 19:00 UK time, each with its media, slot and tap-to-copy caption, to schedule in TikTok Studio (tiktok.com/tiktokstudio/upload; up to 10 days ahead), which then posts them by itself. The instant pack on approval is off (`TIKTOK_PACK_ON_APPROVE` in `worker/wrangler.toml`). Send a batch by hand with POST /tiktok-batch (needs the drafts secret).
+## TikTok (through Buffer)
+
+An approved post gets the next free TikTok time (08:00, 13:00, 16:30 or 19:00, UK time) and the Worker hands it to Buffer within 36 hours of it. Rejecting a post, or changing its caption, takes it back out of Buffer. If Buffer refuses one, or without `BUFFER_API_KEY`, it comes to Connor in Telegram as a pack to post by hand.
 
 ## Not built yet
 

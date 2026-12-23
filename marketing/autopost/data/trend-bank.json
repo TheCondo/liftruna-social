@@ -1,0 +1,434 @@
+{
+ "_about": "Ready posts in the trending style that show the app, used when the daily trend check has nothing fresh. Words are our own. Shape: see problems() in lib/trending.mjs.",
+ "posts": [
+  {
+   "format": "video",
+   "style": "box",
+   "audience": "trainers",
+   "beats": [
+    {
+     "text": "POV: you're mid-session and a client wants to book in",
+     "clip": "coach-watching",
+     "secs": 4.2
+    },
+    {
+     "text": "one buzz. one tap.",
+     "phone": "court",
+     "notice": "booking-request",
+     "screen": "confirm",
+     "time": "10:24"
+    },
+    {
+     "text": "back to it.",
+     "clip": "between-sets",
+     "secs": 3.4
+    }
+   ],
+   "caption": "Your client picks a free time, you get a notification, you tap Confirm. That's the whole conversation.\n\nLiftRuna is in closed beta for UK personal trainers.",
+   "inspiredBy": "'POV' text over real footage, then the reveal"
+  },
+  {
+   "format": "video",
+   "style": "outline",
+   "audience": "everyone",
+   "beats": [
+    {
+     "text": "me at 11pm, feeling motivated:",
+     "phone": "pov",
+     "screen": "booking",
+     "secs": 5.4
+    },
+    {
+     "text": "my trainer, somehow still awake:",
+     "phone": "court",
+     "notice": "booking-confirmed",
+     "time": "23:04",
+     "secs": 3.8
+    },
+    {
+     "text": "me at 6:45am:",
+     "clip": "walking-in",
+     "secs": 4.4,
+     "at": 2
+    }
+   ],
+   "caption": "11pm you makes promises. 6:45am you has to keep them.\n\nBook your sessions with your trainer on LiftRuna. In closed beta in the UK.",
+   "inspiredBy": "setup line, then the punchline shot"
+  },
+  {
+   "format": "video",
+   "style": "box",
+   "audience": "trainers",
+   "beats": [
+    {
+     "text": "me: \"I'll send your plan over tonight\"",
+     "clip": "coach-explaining",
+     "secs": 4
+    },
+    {
+     "text": "also me, before they've left the gym:",
+     "phone": "court",
+     "screen": "plan",
+     "secs": 6
+    },
+    {
+     "text": "them, next session:",
+     "clip": "coach-watching",
+     "secs": 4.2,
+     "at": 2
+    }
+   ],
+   "caption": "Build the plan once, give it to your client, done. No spreadsheets, no screenshots.\n\nLiftRuna is in closed beta for UK personal trainers.",
+   "inspiredBy": "setup line, then the punchline shot"
+  },
+  {
+   "format": "video",
+   "style": "outline",
+   "audience": "everyone",
+   "beats": [
+    {
+     "text": "telling everyone it's a rest day",
+     "clip": "warm-up-phone",
+     "secs": 3.8
+    },
+    {
+     "text": "my trainer:",
+     "phone": "pov",
+     "notice": "message-trainer",
+     "time": "17:32",
+     "secs": 4
+    },
+    {
+     "text": "how did they know",
+     "clip": "texting-in-gym",
+     "secs": 3.4
+    },
+    {
+     "text": "fine. see you at 6.",
+     "clip": "walking-in",
+     "secs": 3.8,
+     "at": 3
+    }
+   ],
+   "caption": "They always know.\n\nYou and your trainer, all in one place on LiftRuna. In closed beta in the UK.",
+   "inspiredBy": "setup line, then the punchline shot"
+  },
+  {
+   "format": "video",
+   "style": "box",
+   "audience": "everyone",
+   "beats": [
+    {
+     "text": "me, 4 minutes after a 10k:",
+     "phone": "road",
+     "screen": "feed",
+     "secs": 6
+    },
+    {
+     "text": "my friends, seeing it:",
+     "clip": "laughing-at-screen",
+     "secs": 4
+    },
+    {
+     "text": "me, also bringing it up in person:",
+     "clip": "friends-chatting",
+     "secs": 4
+    }
+   ],
+   "caption": "If you didn't post it, did it even happen?\n\nShare your training with people who get it, in the LiftRuna feed. In closed beta in the UK.",
+   "inspiredBy": "one shot, one joke about posting every workout"
+  },
+  {
+   "format": "video",
+   "style": "outline",
+   "audience": "trainers",
+   "beats": [
+    {
+     "text": "booking a client in, the old way: \"does 6 work?\" \"no, 7?\" \"what about Thursday?\"",
+     "clip": "texting-in-gym",
+     "secs": 4.8
+    },
+    {
+     "text": "booking a client in, now:",
+     "phone": "pov",
+     "screen": "booking",
+     "secs": 5.2
+    },
+    {
+     "text": "that's it. that's the whole chat.",
+     "phone": "court",
+     "screen": "confirm",
+     "secs": 5
+    }
+   ],
+   "caption": "They see your free times, pick one, and you confirm it.\n\nLiftRuna is in closed beta for UK personal trainers.",
+   "inspiredBy": "old way against new way"
+  },
+  {
+   "format": "carousel",
+   "style": "outline",
+   "audience": "trainers",
+   "beats": [
+    {
+     "text": "a trainer's day, on one phone",
+     "phone": "pov",
+     "screen": "trainer-home",
+     "at": 0.4
+    },
+    {
+     "text": "06:45 a client wants the 7am",
+     "phone": "road",
+     "notice": "booking-request"
+    },
+    {
+     "text": "06:46 confirmed",
+     "phone": "road",
+     "screen": "confirm",
+     "at": 3.8
+    },
+    {
+     "text": "10:15 new plan, straight to the client",
+     "phone": "pov",
+     "screen": "plan",
+     "at": 0.3
+    },
+    {
+     "text": "13:00 new client, one link",
+     "phone": "road",
+     "screen": "invite",
+     "at": 3
+    }
+   ],
+   "caption": "Bookings, plans, clients and messages in one place, so there's less admin between sessions.\n\nLiftRuna is in closed beta for UK personal trainers.",
+   "inspiredBy": "a day in the life, one line per picture"
+  },
+  {
+   "format": "carousel",
+   "style": "box",
+   "audience": "everyone",
+   "beats": [
+    {
+     "text": "training with a coach, but make it easy",
+     "clip": "laughing-at-screen"
+    },
+    {
+     "text": "pick a time that suits you",
+     "phone": "pov",
+     "screen": "booking",
+     "at": 2
+    },
+    {
+     "text": "get told when it's confirmed",
+     "phone": "road",
+     "notice": "booking-confirmed"
+    },
+    {
+     "text": "tell everyone about it",
+     "phone": "road",
+     "screen": "feed",
+     "at": 4.4
+    }
+   ],
+   "caption": "Book, train, share it. All in one app with your trainer.\n\nLiftRuna is in closed beta in the UK.",
+   "inspiredBy": "a day in the life, one line per picture"
+  },
+  {
+   "format": "video",
+   "style": "doodle",
+   "audience": "trainers",
+   "beats": [
+    {
+     "text": "trying to book ONE client in",
+     "draw": "overwhelmed"
+    },
+    {
+     "text": "or just let them pick a time",
+     "draw": "phone",
+     "who": "client",
+     "screen": "booking",
+     "secs": 5
+    },
+    {
+     "text": "one buzz, one tap",
+     "draw": "buzz"
+    },
+    {
+     "text": "back to the fun bit",
+     "draw": "highfive",
+     "secs": 3
+    }
+   ],
+   "caption": "They pick a free time, you tap Confirm. No back and forth.\n\nLiftRuna is in closed beta for UK personal trainers.",
+   "inspiredBy": "cartoon, old way against new way"
+  },
+  {
+   "format": "video",
+   "style": "doodle",
+   "audience": "everyone",
+   "beats": [
+    {
+     "text": "me at 11pm, booking a 7am session",
+     "draw": "bed"
+    },
+    {
+     "draw": "phone",
+     "who": "client",
+     "screen": "booking",
+     "night": true,
+     "secs": 4.6
+    },
+    {
+     "text": "me at 6am",
+     "draw": "alarm"
+    },
+    {
+     "text": "worth it though",
+     "draw": "training",
+     "secs": 3.2
+    }
+   ],
+   "caption": "Night-time you is very ambitious.\n\nBook your sessions with your trainer on LiftRuna. In closed beta in the UK.",
+   "inspiredBy": "cartoon, setup line then the punchline"
+  },
+  {
+   "format": "video",
+   "style": "doodle",
+   "audience": "everyone",
+   "beats": [
+    {
+     "text": "rest day.",
+     "draw": "sofa"
+    },
+    {
+     "text": "my trainer:",
+     "draw": "phone",
+     "who": "client",
+     "notice": "message-trainer",
+     "face": "shock",
+     "time": "17:32",
+     "secs": 3.8
+    },
+    {
+     "text": "I'M COMING",
+     "draw": "run"
+    },
+    {
+     "text": "every single time",
+     "draw": "highfive",
+     "secs": 3
+    }
+   ],
+   "caption": "They always know.\n\nYou and your trainer, all in one place on LiftRuna. In closed beta in the UK.",
+   "inspiredBy": "cartoon, setup line then the punchline"
+  },
+  {
+   "format": "video",
+   "style": "doodle",
+   "audience": "trainers",
+   "beats": [
+    {
+     "text": "the 7am chat",
+     "draw": "chat",
+     "lines": [
+      [
+       "them",
+       "any 7am slots this week?"
+      ],
+      [
+       "me",
+       "it's in the app"
+      ],
+      [
+       "them",
+       "oh. already booked it"
+      ],
+      [
+       "me",
+       "I know. I confirmed it"
+      ]
+     ],
+     "moods": [
+      "worry",
+      "flat",
+      "grin",
+      "smug"
+     ],
+     "secs": 6.4
+    },
+    {
+     "draw": "phone",
+     "text": "how it went",
+     "who": "coach",
+     "notice": "booking-request",
+     "screen": "confirm",
+     "face": "smug",
+     "time": "06:12",
+     "secs": 6.6
+    },
+    {
+     "text": "see you at 7",
+     "draw": "training",
+     "secs": 3
+    }
+   ],
+   "caption": "The easiest booking chat you'll have all week.\n\nLiftRuna is in closed beta for UK personal trainers.",
+   "inspiredBy": "cartoon text chat"
+  },
+  {
+   "format": "video",
+   "style": "doodle",
+   "audience": "trainers",
+   "beats": [
+    {
+     "text": "\"where's my plan?\"",
+     "draw": "training",
+     "secs": 3
+    },
+    {
+     "text": "it's on your phone already",
+     "draw": "phone",
+     "who": "coach",
+     "screen": "plan",
+     "face": "smug",
+     "secs": 5.6
+    },
+    {
+     "text": "teamwork",
+     "draw": "highfive",
+     "secs": 3
+    }
+   ],
+   "caption": "Build the plan once, give it to your client, and it's there when they need it.\n\nLiftRuna is in closed beta for UK personal trainers.",
+   "inspiredBy": "cartoon, one question and one answer"
+  },
+  {
+   "format": "video",
+   "style": "doodle",
+   "audience": "everyone",
+   "beats": [
+    {
+     "text": "when your trainer confirms",
+     "draw": "phone",
+     "who": "client",
+     "notice": "booking-confirmed",
+     "face": "grin",
+     "secs": 4
+    },
+    {
+     "draw": "highfive",
+     "secs": 3
+    },
+    {
+     "text": "when the alarm goes off",
+     "draw": "alarm"
+    },
+    {
+     "text": "when you're late anyway",
+     "draw": "run"
+    }
+   ],
+   "caption": "All four stages of a morning session.\n\nBook with your trainer on LiftRuna. In closed beta in the UK.",
+   "inspiredBy": "cartoon, 'when' list"
+  }
+ ]
+}

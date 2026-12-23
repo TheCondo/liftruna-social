@@ -6,6 +6,9 @@
 // the repeat check and Connor's approval. Anything that fails, or any error,
 // keeps the template wording. No key (GEMINI_API_KEY) means templates only.
 // Posts carry no personal data, so the free tier's data use is acceptable.
+import { readFileSync } from "node:fs";
+import { DRAWINGS, FACES } from "./cartoon.mjs";
+import { SCREENS } from "./phone.mjs";
 import { check } from "./safety.mjs";
 
 const MODEL = () => process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
@@ -146,4 +149,49 @@ export async function rewrite(posts, { recentHooks, context, similarity, log = (
     seen.push(a.hook);
     return { ...p, hook: a.hook.trim(), sub: p.sub ? a.sub.trim() : "", points: p.points?.length ? points : p.points, options: p.options ? a.options : p.options, caption, writtenBy: "ai" };
   });
+}
+
+// New posts in the trending formats (lib/trending.mjs), written by the free
+// Gemini model on GitHub, so new ideas do not depend on Connor's computer.
+// Everything is checked by problems(); anything that fails is left out.
+export async function writeTrendPosts({ examples, recentHooks, learned, problems, log = () => {} }) {
+  const clips = Object.entries(JSON.parse(readFileSync(new URL("../data/clips.json", import.meta.url), "utf8")).clips).filter(([k]) => !k.startsWith("phone-") && k !== "wheelchair-press");
+  const list = (o) => Object.entries(o).map(([k, v]) => `  ${k}: ${v.shows}`).join("\n");
+  const text = `You write short social videos for LiftRuna, a UK app for personal trainers and their clients (closed beta).
+What works in fitness now: one small, kind, relatable joke between a coach and a client, a few plain lines on screen, then a pay-off. The app is part of the story. Lower case is fine. British English. The first line must hook with no context.
+${learned}
+Write 6 posts: 3 real-footage videos, 2 cartoon videos (style "doodle") and 1 carousel. At least 3 for trainers. Each a different idea.
+Return ONLY JSON {"posts":[...]} with posts shaped exactly like these examples:
+${JSON.stringify([examples[0], examples[1], examples.find((p) => p.format === "carousel"), ...examples.filter((p) => p.style === "doodle").slice(0, 2)])}
+Rules for beats:
+- Videos: 3 or 4 beats telling one story. Carousels: 4 or 5 beats, each with text and at most 60 characters.
+- Real footage beats use "clip" OR "phone" (court, pov or road, each at most once per video; court not in carousels) with "screen" and/or "notice". Text over a phone: at most 60 characters.
+- Cartoon beats use "draw" only. draw "phone" needs "who" (client or coach) and a "screen" and/or "notice". draw "chat" needs "lines" and "moods". Text at most 70 characters, and at most 36 on a draw "phone" beat.
+- The words must match exactly what the clip, drawing or screen shows. Never mix cartoon and real footage. Every post shows the app at least once.
+Clips:
+${list(Object.fromEntries(clips))}
+Drawings (moods and face can be ${FACES.join(", ")}):
+${list(DRAWINGS)}
+Screens (the real app):
+${list(SCREENS)}
+The coach's screens: confirm, plan, invite, trainer-home. The client's: booking, join. Either: feed, trainer-page. Never say a client reads or follows a plan on the plan screen: it shows the coach making it.
+Only booking-request may have a screen too, and only confirm or trainer-home. In the drawing "sofa" the client is asleep, never reading.
+Notices: booking-request (coach gets it), booking-confirmed (client gets it), message-client (coach gets it, from a client), message-trainer (client gets it, from the coach).
+Only these features exist: ${FEATURES.join("; ")}.
+Never mention: personal bests, workout logging, check-ins, food, diet, weight, payments, AI, speed or time saved, results, medical claims, anyone under 18, numbers about LiftRuna, or how anyone looks. Never say a person in a clip uses LiftRuna.
+Captions: 1 to 3 short lines, no hashtags, naming LiftRuna and saying it is in closed beta in the UK.
+Already used, do not repeat or echo: ${recentHooks.map((h) => JSON.stringify(h)).join(", ")}`;
+  try {
+    const { answer, model } = await ask(text, log);
+    const good = (answer.posts ?? []).filter((p) => {
+      const bad = [...problems(p), ...(/#/.test(p.caption ?? "") ? ["has hashtags"] : [])];
+      if (bad.length) log(`  new idea left out: ${bad.join("; ").slice(0, 160)}`);
+      return !bad.length;
+    });
+    log(`  ${good.length} new ideas written by ${model}`);
+    return good;
+  } catch (error) {
+    log(`  no new ideas today (${error.message})`);
+    return [];
+  }
 }
