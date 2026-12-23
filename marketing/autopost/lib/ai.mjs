@@ -22,8 +22,11 @@ const FEATURES = [
 
 const prompt = (posts, ctx) => `You write social media posts for LiftRuna, a UK app for personal trainers and their clients (closed beta).
 Voice: confident, warm, punchy, British English, no hype, no emojis in hooks, no hashtags (they are added separately).
-Rewrite the words of each post below so it is fresh and scroll-stopping. Keep each post's purpose, audience and structure:
-same number of points (each point: a short bold line and a short explanation) and options if present.
+Rewrite the words of each post below so it is fresh and scroll-stopping. Keep each post's purpose, and audience.
+Hooks are shown very large: aim for 3 to 7 plain words, one clear idea, specific rather than clever, no full stop at the end.
+If a post has a "chat", those messages are drawn above the hook and stay as they are: the hook must be the punchline to them.
+A "countdown" post already shows the number of days and the event in huge type: its hook must say what to do, not repeat the countdown.
+Keep each post's structure: same number of points (each point: a short bold line and a short explanation) and options if present.
 This week's topical context: ${ctx.context || "nothing special"}.
 Use that context ONLY in posts that are already about it (their "about" field names it); never drag it into other posts.
 Never say a sport or trend is booming, exploding or growing unless the context above says it is getting more attention.
@@ -37,7 +40,7 @@ Limits: hook at most 60 characters; sub at most 110; point title at most 32; poi
 Return ONLY JSON: {"posts":[{"i":<index>,"hook":"","sub":"","points":[["",""]],"options":["",""],"body":""}]}.
 "body" is the caption text before the call to action (2-4 short lines).
 Posts:
-${JSON.stringify(posts.map((p, i) => ({ i, audience: p.audience, layout: p.layout, idea: p.idea, about: p.source, hook: p.hook, sub: p.sub, points: p.points, options: p.options })))}`;
+${JSON.stringify(posts.map((p, i) => ({ i, audience: p.audience, layout: p.layout, idea: p.idea, about: p.source, hook: p.hook, sub: p.sub, points: p.points, options: p.options, ...(p.chat ? { chat: p.chat.map(([who, t]) => `${who === "me" ? "trainer" : "client"}: ${t}`) } : {}) })))}`;
 
 // Finds the model's text in either of Google's response shapes.
 function textOf(out) {

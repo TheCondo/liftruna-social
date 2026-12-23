@@ -69,6 +69,7 @@ function write(idea, ctx, r, id) {
     sub,
     points,
     options,
+    chat: idea.chat ?? null,
     eyebrow,
     cta,
     ctaShort: "DM us BETA",
@@ -79,7 +80,7 @@ function write(idea, ctx, r, id) {
     source: ctx.topic ? `topic: ${ctx.topic.name}${ctx.topic.search ? ` (Google Trends: ${ctx.topic.search})` : ""}${ctx.topic.inbox ? " (trend inbox)" : ""}` : ctx.event ? `calendar: ${ctx.event.name} in ${ctx.event.days} days` : "evergreen",
     caption,
   };
-  const problems = check(`${caption}\n${hook}\n${sub}`);
+  const problems = check(`${caption}\n${hook}\n${sub}\n${(idea.chat ?? []).map(([, t]) => t).join("\n")}`);
   return problems.length ? { rejected: problems, post } : { post };
 }
 

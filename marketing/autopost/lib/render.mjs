@@ -13,6 +13,7 @@ export async function render(slides, dir) {
       writeFileSync(htmlPath, html);
       await page.goto(`file:///${htmlPath.replaceAll("\\", "/")}`);
       await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode().catch(() => null))));
       await page.waitForTimeout(150);
       // JPEG: the only picture format Instagram accepts (high quality, well under its 8 MB limit).
       const jpg = join(dir, `slide-${i + 1}.jpg`);

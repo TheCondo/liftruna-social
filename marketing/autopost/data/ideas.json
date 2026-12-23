@@ -89,6 +89,24 @@
         "Plans, bookings and messages in one place.",
         "One app for your clients, plans and bookings.",
         "Run your coaching from one place, not five."
+      ],
+      "chat": [
+        [
+          "them",
+          "Can you resend my plan?"
+        ],
+        [
+          "me",
+          "The PDF?"
+        ],
+        [
+          "them",
+          "The other PDF"
+        ],
+        [
+          "me",
+          "Which other PDF"
+        ]
       ]
     },
     {
@@ -426,6 +444,20 @@
         "Clients request sessions, you confirm, and both of you get reminders.",
         "Bookings, confirmations and reminders in one calendar.",
         "See your week at a glance, with every session in one place."
+      ],
+      "chat": [
+        [
+          "me",
+          "Still on for 7am?"
+        ],
+        [
+          "them",
+          "I thought it was Thursday"
+        ],
+        [
+          "me",
+          "It is Thursday"
+        ]
       ]
     },
     {
@@ -442,6 +474,20 @@
         "Message clients inside LiftRuna and keep your own number private.",
         "Client messages live in the app, apart from your personal chats.",
         "Talk to clients in one place, not spread across five apps."
+      ],
+      "chat": [
+        [
+          "them",
+          "You awake?"
+        ],
+        [
+          "them",
+          "Quick one about my squats"
+        ],
+        [
+          "me",
+          "It's 11:42pm"
+        ]
       ]
     },
     {

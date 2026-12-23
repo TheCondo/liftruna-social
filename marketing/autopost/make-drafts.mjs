@@ -80,11 +80,13 @@ const inbox = inboxAll.filter((i) => !i.used);
 // each day from next Monday, so he can approve the best 3 a day in one sitting.
 const week = args.includes("--week");
 // --tomorrow: tomorrow's drafts, sent the evening before (Connor, 28 Nov 2026), so all
-// 3 approved posts go out the next day at 08:00, 12:30 and 18:30.
+// 3 approved posts go out the next day at 08:00, 12:30 and 18:30. Worked out
+// as 12 hours ahead: GitHub often runs the 18:00 job late, and after midnight
+// a whole day ahead would skip a day.
 const tomorrow = args.includes("--tomorrow");
 const now = new Date();
 const nextMonday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + ((8 - now.getUTCDay()) % 7 || 7)));
-const start = week ? nextMonday : tomorrow ? new Date(now.getTime() + 86_400_000) : now;
+const start = week ? nextMonday : tomorrow ? new Date(now.getTime() + 12 * 3_600_000) : now;
 const today = start.toISOString().slice(0, 10);
 // --extra N --format video|carousel|single: N more drafts today (testing).
 const extra = Number(opt("--extra") ?? 0);

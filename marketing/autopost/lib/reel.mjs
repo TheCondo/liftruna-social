@@ -19,6 +19,7 @@ import { chromium } from "playwright";
 import { makeVoice, voiceLines } from "./voice.mjs";
 import { makeSfx } from "./sfx.mjs";
 import { pickMusic } from "./music.mjs";
+import { paletteFor } from "./layouts.mjs";
 
 const bank = JSON.parse(readFileSync(new URL("../data/ideas.json", import.meta.url), "utf8"));
 const source = fileURLToPath(new URL("../../tiktok/source/", import.meta.url));
@@ -62,8 +63,10 @@ function scenesFor(post) {
     .map((k) => {
       // WebM (VP9): plays in every browser build, including the Linux one on GitHub.
       const file = join(footage, `${k}.webm`);
-      const rate = 1.3;
-      const s = Math.min(6.5, Math.max(3.8, seconds(file) / rate));
+      // Quick enough to reach the end of the clip in about 4 seconds, never a blur.
+      const length = seconds(file);
+      const rate = Number(Math.min(2.2, Math.max(1.3, length / 4.2)).toFixed(2));
+      const s = Math.min(4.2, Math.max(3.2, length / rate));
       return { video: pathToFileURL(file).href, rate, seconds: Number(s.toFixed(2)), ...CLIPS[k] };
     });
 }
@@ -74,7 +77,14 @@ function beats(post) {
   return post.audience === "trainers" ? ["Plans.", "Bookings.", "Messages.", "One app."] : ["Train.", "Share.", "Get support.", "Together."];
 }
 
+// Headline size from its length, so short hooks fill the screen.
+function hookSize(text) {
+  const longest = Math.max(...text.split(/\s+/).map((w) => w.length));
+  return Math.round(Math.max(96, Math.min(230, 900 / (longest * 0.56), Math.sqrt((900 * 1050) / (text.length * 0.6)))));
+}
+
 export function reelHtml(post, voice = null) {
+  const p = paletteFor(post);
   const words = esc(post.hook).split(/\s+/).map((w, i) => `<span class="w" style="--i:${i}">${w}</span>`).join(" ");
   const subLines = (post.sub || (post.eventName ? `${post.days} days to ${post.eventName}` : ""))
     .split(/(?<=[.?!])\s+/)
@@ -132,12 +142,29 @@ html, body { width: 1080px; height: 1920px; }
 .ctaline { font-size: 38px; color: #cbd2e0; margin-top: 30px; max-width: 860px; line-height: 1.35; }
 .end .pill { font-size: 26px; padding: 13px 22px 13px 28px; margin-top: 60px; }
 .end .url { font-size: 54px; margin-top: 50px; padding: 22px 44px; border-radius: 28px; }
-.bar { position: absolute; left: 0; top: 0; height: 8px; width: 1080px; transform-origin: 0 0; background: linear-gradient(90deg, #8b5cf6, #d946ef); z-index: 30; }
+/* The post's flat colours (same as its pictures), swapped scene by scene. */
+html, body { background: ${p.bg}; color: ${p.fg}; }
+.flat { background: ${p.bg}; color: ${p.fg}; }
+.flip { background: ${p.pop}; color: ${p.onPop}; }
+.grad { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: inherit; }
+.center { align-items: flex-start; text-align: left; left: 90px; right: 90px; }
+.hook { font-size: ${hookSize(post.hook)}px; line-height: 1; isolation: isolate; }
+.hook .w:nth-child(3n) { background: none; color: inherit; -webkit-background-clip: border-box; background-clip: border-box; }
+.hook .w:last-child { position: relative; z-index: -1; background: ${p.pop}; color: ${p.onPop}; padding: 0 .12em .04em; border-radius: .12em; }
+.eyebrow { color: inherit; letter-spacing: 0; text-transform: none; font-size: 40px; font-weight: 800; padding: 14px 30px; border: 5px solid currentColor; border-radius: 999px; }
+.line { font-size: 104px; line-height: 1.02; letter-spacing: -.045em; font-weight: 800; }
+.count { font-size: 620px; }
+.title { font-size: 96px; text-wrap: balance; } .desc, .ctaline { color: inherit; font-size: 44px; font-weight: 600; }
+.brandbar { color: ${p.fg}; }
+.phone { top: 640px; background: ${p.name === "ink" ? p.pop : "#0c0a14"}; box-shadow: 0 40px 90px rgba(12,10,20,.5); }
+.chip { background: ${p.pop}; color: ${p.onPop}; border: 0; box-shadow: none; font-size: 44px; font-weight: 800; }
+.beat { font-size: 190px; justify-content: flex-start; text-align: left; padding: 0 90px; }
+.opt { background: ${p.onPop}; color: ${p.pop}; border: 0; box-shadow: none; } .opt span { font-size: 60px; font-weight: 800; }
+.end .center { align-items: center; text-align: center; }
+.biglogo { box-shadow: none; } .cta { font-size: 190px; }
+.end .pill, .end .url { box-shadow: none; background: ${p.onPop}; color: ${p.pop}; border: 0; }
+.bar { position: absolute; left: 0; top: 0; height: 8px; width: 1080px; transform-origin: 0 0; background: currentColor; z-index: 30; }
 </style></head><body>
-<div class="glow g-purple" id="g1" style="width:1200px;height:1200px;left:-60px;top:520px"></div>
-<div class="glow g-magenta" id="g2" style="width:700px;height:700px;left:-300px;top:1100px"></div>
-<div class="glow g-magenta" id="g3" style="width:700px;height:700px;right:-300px;top:150px;opacity:.75"></div>
-<div class="grid"></div><div class="noise"></div>
 <div class="bar" id="bar"></div>
 <div class="brandbar" id="brandbar" style="opacity:0"><div class="brand"><img src="logo.png"><span>LiftRuna</span></div></div>
 <div id="stage"></div>
@@ -156,27 +183,29 @@ const stage = document.getElementById("stage");
 const ease = "cubic-bezier(.2,.8,.2,1)";
 const anim = (el, frames, start, dur, opts = {}) => el.animate(frames, { delay: start * 1000, duration: dur * 1000, fill: "both", easing: ease, ...opts });
 const add = (html, cls = "scene") => { const el = document.createElement("div"); el.className = cls; el.innerHTML = html; stage.appendChild(el); return el; };
-const show = (el, t, d, fade = .35) => { anim(el, [{ opacity: 0 }, { opacity: 1 }], t, fade, { easing: "linear" }); anim(el, [{ opacity: 1 }, { opacity: 0 }], t + d, fade, { easing: "linear", fill: "forwards" }); };
+const show = (el, t, d, fade = .14) => { anim(el, [{ opacity: 0 }, { opacity: 1 }], t, fade, { easing: "linear" }); anim(el, [{ opacity: 1 }, { opacity: 0 }], t + d, fade, { easing: "linear", fill: "forwards" }); };
 let t = 0;
 
 // 1. Hook: words punch in.
 {
   const el = add('<div class="center"><div class="eyebrow">' + D.eyebrow + '</div><div class="hook">' + HOOK + '</div></div>');
   const n = el.querySelectorAll(".w").length;
-  const d = fit(Math.max(3.2, 1.2 + n * 0.28), V.hook);
+  const d = fit(Math.max(2.2, .8 + n * 0.26), V.hook);
   cue("hook", t, V.hook);
-  show(el, t, d, .2);
-  anim(el.querySelector(".eyebrow"), [{ opacity: 0, transform: "translateY(20px)" }, { opacity: 1, transform: "none" }], t, .5);
+  // On screen from the very first frame: it is also the cover people see.
+  el.classList.add("flat");
+  el.style.zIndex = 2;
+  anim(el, [{ opacity: 1 }, { opacity: 0 }], t + d, .2, { easing: "linear" });
   el.querySelectorAll(".w").forEach((w, i) => sfx("tick", t + .25 + i * .26 + .2, .7));
-  el.querySelectorAll(".w").forEach((w, i) => anim(w, [{ opacity: 0, transform: "scale(1.8)" }, { opacity: 1, transform: "scale(.96)", offset: .7 }, { opacity: 1, transform: "none" }], t + .25 + i * .26, .45));
+  el.querySelectorAll(".w").forEach((w, i) => anim(w, [{ transform: "none" }, { transform: "scale(1.14) rotate(-2deg)", offset: .45 }, { transform: "none" }], t + .25 + i * .26, .4));
   anim(el.querySelector(".hook"), [{ transform: "scale(1)" }, { transform: "scale(1.06)" }], t, d + .2, { easing: "linear" });
   t += d;
 }
 
 // 2. Countdown or the promise, line by line.
 if (D.days != null && D.eventName) {
-  const el = add('<div class="center"><div class="count grad">' + D.days + '</div><div class="line">days to ' + D.eventName + '</div></div>');
-  const d = fit(3, V.countdown);
+  const el = add('<div class="center"><div class="count grad">' + D.days + '</div><div class="line">days to ' + D.eventName + '</div></div>', "scene flip");
+  const d = fit(2, V.countdown);
   cue("countdown", t, V.countdown);
   sfx("whoosh", t - .25, .8);
   sfx("hit", t + .4);
@@ -186,12 +215,12 @@ if (D.days != null && D.eventName) {
   t += d;
 }
 if (D.subLines.length) {
-  const el = add('<div class="center">' + D.subLines.map((l) => '<div class="line">' + l + '</div>').join("") + '</div>');
-  const d = fit(1.4 + D.subLines.length * 1.1, V.sub);
+  const el = add('<div class="center">' + D.subLines.map((l) => '<div class="line">' + l + '</div>').join("") + '</div>', "scene flip");
+  const d = fit(1.2 + D.subLines.length * .9, V.sub);
   cue("sub", t, V.sub);
   sfx("whoosh", t - .25, .8);
   show(el, t, d);
-  el.querySelectorAll(".line").forEach((l, i) => anim(l, [{ opacity: 0, transform: "translateY(60px)", filter: "blur(8px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }], t + .2 + i * .9, .6));
+  el.querySelectorAll(".line").forEach((l, i) => anim(l, [{ opacity: 0, transform: "translateY(60px)", filter: "blur(8px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }], t + .08 + i * .7, .45));
   t += d;
 }
 
@@ -222,17 +251,17 @@ D.scenes.forEach((s, i) => {
 // 4. Quick-fire beats: hard cuts.
 D.beats.forEach((b, i) => {
   const el = add(b, "beat");
-  el.classList.add(i % 2 ? "grad" : "x");
-  const d = fit(.95, V.beats[i], .25);
+  el.classList.add(i % 2 ? "flat" : "flip");
+  const d = fit(.7, V.beats[i], .25);
   cue("beats-" + i, t - .1, V.beats[i]);
   sfx("hit", t, .6);
-  anim(el, [{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "scale(1)", offset: .25 }, { opacity: 1, transform: "scale(.97)", offset: .9 }, { opacity: 0, transform: "scale(.95)" }], t, d, { easing: "linear", fill: "none" });
+  anim(el, [{ opacity: 1, transform: "scale(1.25)" }, { opacity: 1, transform: "scale(1)", offset: .2 }, { opacity: 1, transform: "scale(1)" }], t, d + .02, { easing: "linear", fill: "none" });
   t += d;
 });
 
 // 5. Questions: A or B.
 if (D.options) {
-  const el = add('<div class="center"><div class="line">Which one are you?</div><div class="opts"><div class="opt"><b class="grad">A</b><span>' + D.options[0] + '</span></div><div class="opt"><b class="grad">B</b><span>' + D.options[1] + '</span></div></div><div class="ctaline">Comment A or B</div></div>');
+  const el = add('<div class="center"><div class="line">Which one are you?</div><div class="opts"><div class="opt"><b class="grad">A</b><span>' + D.options[0] + '</span></div><div class="opt"><b class="grad">B</b><span>' + D.options[1] + '</span></div></div><div class="ctaline">Comment A or B</div></div>', "scene flip");
   const d = fit(4, V.options);
   cue("options", t, V.options);
   sfx("whoosh", t - .25, .8);
@@ -244,21 +273,18 @@ if (D.options) {
 
 // 6. End card.
 {
-  const el = add('<div class="center end"><img class="biglogo" src="logo.png"><div class="cta grad">' + D.cta + '</div><div class="ctaline">' + D.ctaLine + '</div><span class="pill">CLOSED BETA</span><div class="url">liftruna.com</div></div>');
-  anim(el, [{ opacity: 0 }, { opacity: 1 }], t, .35, { easing: "linear" });
+  const el = add('<div class="center end"><img class="biglogo" src="logo.png"><div class="cta grad">' + D.cta + '</div><div class="ctaline">' + D.ctaLine + '</div><span class="pill">CLOSED BETA</span><div class="url">liftruna.com</div></div>', "scene flip");
+  anim(el, [{ opacity: 0 }, { opacity: 1 }], t, .05, { easing: "linear" });
   [...el.querySelector(".center").children].forEach((c, k) => anim(c, [{ opacity: 0, transform: "translateY(50px) scale(.95)" }, { opacity: 1, transform: "none" }], t + .15 + k * .2, .7));
   cue("end", t + .2, V.end);
   sfx("shimmer", t - .7, .9);
   sfx("hit", t + .15, .7);
   sfx("pop", t + .75, .8);
-  t += fit(4.2, V.end, 1.2);
+  t += fit(3, V.end, 1.2);
 }
 
 const total = t;
 anim(document.getElementById("bar"), [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], 0, total, { easing: "linear" });
-anim(document.getElementById("g1"), [{ transform: "translate(0,0)" }, { transform: "translate(80px,-160px)" }], 0, total, { easing: "ease-in-out" });
-anim(document.getElementById("g2"), [{ transform: "translate(0,0)" }, { transform: "translate(160px,-120px)" }], 0, total, { easing: "ease-in-out" });
-anim(document.getElementById("g3"), [{ transform: "translate(0,0)" }, { transform: "translate(-140px,180px)" }], 0, total, { easing: "ease-in-out" });
 window.TOTAL = total;
 window.CUES = CUES;
 window.SFX = SFX;
