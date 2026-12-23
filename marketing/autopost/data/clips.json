@@ -16,6 +16,11 @@
   "on-phone": {"url":"https://videos.pexels.com/video-files/6980609/6980609-hd_1080_2048_30fps.mp4","by":"Monstera Production","shows":"a man sitting on a box in a gym looking at his phone"},
   "wheelchair-press": {"url":"https://videos.pexels.com/video-files/7699778/7699778-hd_1080_1920_25fps.mp4","by":"Mikhail Nilov","shows":"a man in a wheelchair pressing dumbbells with his trainer (sincere posts only, never a joke)"},
   "lying-on-floor": {"url":"https://videos.pexels.com/video-files/7987300/7987300-hd_1080_1920_30fps.mp4","by":"Annushka Ahuja","shows":"a woman lying flat on the gym floor after boxing, gloves beside her","keep":"top","textAt":"low"},
-  "yoga-class": {"url":"https://videos.pexels.com/video-files/8480258/8480258-hd_1080_1920_25fps.mp4","by":"Yan Krukau","shows":"a class balancing in tree pose","textAt":"low"}
+  "yoga-class": {"url":"https://videos.pexels.com/video-files/8480258/8480258-hd_1080_1920_25fps.mp4","by":"Yan Krukau","shows":"a class balancing in tree pose","textAt":"low"},
+  "hand-phone": {"url":"https://videos.pexels.com/video-files/9559150/9559150-uhd_2160_4096_25fps.mp4","by":"MART PRODUCTION","shows":"used by the app shots only, never as a clip"},
+  "between-sets": {"url":"https://videos.pexels.com/video-files/6892081/6892081-hd_1080_1920_25fps.mp4","by":"Kampus Production","shows":"a man in a red top sitting on a gym floor with a towel, looking at a tablet","textAt":"low"},
+  "laughing-at-screen": {"url":"https://videos.pexels.com/video-files/4944396/4944396-hd_1080_2048_24fps.mp4","by":"Anastasia Shuraeva","shows":"a woman and a man sitting in a gym, laughing at a tablet"},
+  "gym-bag-phone": {"url":"https://videos.pexels.com/video-files/8551770/8551770-hd_1080_1920_24fps.mp4","by":"Liliana Drew","shows":"a man with a gym bag on his way to train, reading his phone","textAt":"low"},
+  "warm-up-phone": {"url":"https://videos.pexels.com/video-files/7423634/7423634-hd_1080_1920_30fps.mp4","by":"Gustavo Fring","shows":"a woman stretching in a studio while using her phone"}
  }
 }

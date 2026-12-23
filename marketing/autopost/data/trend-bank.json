@@ -1,13 +1,182 @@
 {
- "_about": "Posts in formats that were breaking out on Instagram and TikTok on 23 Dec 2026 (vidIQ), in our own words. Used when the daily trend check has nothing fresh. Same shape as the daily ones (lib/trending.mjs).",
+ "_about": "Ready posts in the trending style that show the app, used when the daily trend check has nothing fresh. Words are our own. Shape: see problems() in lib/trending.mjs.",
  "posts": [
-  { "format": "video", "style": "outline", "audience": "trainers", "inspiredBy": "'moment of silence for coaches' text over one gym shot", "beats": [{ "text": "a moment of silence for every coach about to hear \"new year, new me\" 40 times a week", "clip": "empty-gym" }], "caption": "See you all on the 2nd. We'll be ready. 🫡\n\nTag a coach who needs to rest up now.\n\n#personaltrainer #ptlife #gymhumour #fitnesscoach #newyear" },
-  { "format": "video", "style": "box", "audience": "trainers", "inspiredBy": "'me when my client says...' with a second-shot punchline", "beats": [{ "text": "client: \"yeah I did all the homework you set me\" 😇", "clip": "coach-explaining" }, { "text": "the homework:", "clip": "dumbbell-rack" }], "caption": "We know. We always know. 👀\n\nLiftRuna puts the plan on your client's phone, so \"I lost the PDF\" is off the table too. Trainers: DM us BETA.\n\n#personaltrainer #ptlife #gymhumour #onlinecoach" },
-  { "format": "video", "style": "serif", "audience": "everyone", "inspiredBy": "'the conversations between sets are what makes it personal'", "beats": [{ "text": "3 sets of squats.\n45 minutes of life updates.", "clip": "chat-by-wall" }], "caption": "The training is great. The chat between sets is why we keep turning up. 🧡\n\nWho's your between-sets person? Tag them.\n\n#gymfriends #personaltraining #gymcommunity #trainingtogether" },
-  { "format": "video", "style": "box", "audience": "trainers", "inspiredBy": "'POV: your next client texts you' reaction reels", "beats": [{ "text": "POV: it's 6:58am and your 7am just texted \"are we still on today?\"", "clip": "on-phone" }], "caption": "Yes, Dave. We are still on. We have been on since Tuesday. ⏰\n\nOn LiftRuna clients book, you confirm, and both of you get a reminder. Trainers: DM us BETA.\n\n#personaltrainer #ptlife #gymhumour #coachlife" },
-  { "format": "video", "style": "outline", "audience": "everyone", "inspiredBy": "say the professional thing, then show the reality", "beats": [{ "text": "coach: \"last one, promise\"", "clip": "coach-kneeling" }, { "text": "the 6th last one:", "clip": "plank-with-coach" }], "caption": "Coaches count differently. It's a skill. 🔢\n\nTag a coach who has never once meant \"last one\".\n\n#gymhumour #personaltrainer #planks #gymlife" },
-  { "format": "video", "style": "box", "audience": "everyone", "inspiredBy": "new client vs long-term client contrast skits", "beats": [{ "text": "me telling everyone it was \"just a light session\"", "clip": "friends-chatting" }, { "text": "the light session:", "clip": "lying-on-floor" }], "caption": "Nothing to see here. Just having a little lie down. 😌\n\nWho's told this lie this week?\n\n#gymhumour #gymlife #legday #trainingtogether" },
-  { "format": "carousel", "style": "outline", "audience": "everyone", "inspiredBy": "trainers celebrating every kind of client ('we love you all')", "beats": [{ "text": "types of client every coach secretly loves 🧡", "clip": "coach-explaining" }, { "text": "the one who's here 20 minutes early", "clip": "waiting-on-chair" }, { "text": "the one who \"can't chat, in a rush\"\n(chats for 25 minutes)", "clip": "chat-by-wall" }, { "text": "the one who had a bad day and came anyway", "clip": "boxing-pads" }, { "text": "the one who says \"never again\" and rebooks before leaving", "clip": "lying-on-floor" }, { "text": "which one are you? 👇", "clip": "yoga-class" }], "caption": "Be honest, which one are you? 👇 Coaches, tag yours.\n\nLiftRuna is where trainers and their clients keep plans, bookings and chats together. Know a trainer? Tell them to DM us BETA.\n\n#personaltrainer #gymhumour #ptlife #gymcommunity" },
-  { "format": "carousel", "style": "box", "audience": "trainers", "inspiredBy": "list-style coach relatability", "beats": [{ "text": "things only personal trainers understand", "clip": "neon-gym" }, { "text": "eating lunch at 10:40am because it's the only gap", "clip": "water-break" }, { "text": "counting reps for people who aren't your client", "clip": "boxing-pads" }, { "text": "14 WhatsApp chats all called \"Sarah gym\"", "clip": "on-phone" }, { "text": "what did we miss? 👇", "clip": "empty-gym" }], "caption": "Add yours below, we know there are more. 👇\n\nWe can't fix the 10:40am lunch, but LiftRuna does keep client messages out of your WhatsApp. Trainers: DM us BETA.\n\n#personaltrainer #ptlife #coachlife #gymhumour" }
+  {
+   "format": "video",
+   "style": "box",
+   "audience": "trainers",
+   "beats": [
+    {
+     "text": "POV: a client books while you're getting your own session in",
+     "clip": "between-sets",
+     "notice": "booking-request"
+    },
+    {
+     "text": "one tap. back to it.",
+     "screen": "confirm",
+     "room": "empty-gym"
+    }
+   ],
+   "caption": "Your client picks a free time, you get a notification, you tap Confirm. That's the whole conversation.\n\nLiftRuna is in closed beta for UK personal trainers.",
+   "inspiredBy": "'POV' text over real footage, then the reveal"
+  },
+  {
+   "format": "video",
+   "style": "outline",
+   "audience": "everyone",
+   "beats": [
+    {
+     "text": "when your trainer confirms the 7am you asked for at midnight",
+     "clip": "gym-bag-phone",
+     "notice": "booking-confirmed"
+    },
+    {
+     "text": "no backing out now 😅",
+     "notice": "booking-confirmed",
+     "room": "neon-gym",
+     "time": "06:12"
+    }
+   ],
+   "caption": "Midnight you made promises. 7am you has to keep them.\n\nBook your sessions with your trainer on LiftRuna. In closed beta in the UK.",
+   "inspiredBy": "'POV' text over real footage, then the reveal"
+  },
+  {
+   "format": "video",
+   "style": "box",
+   "audience": "trainers",
+   "beats": [
+    {
+     "text": "me: \"I'll send your plan over tonight\"",
+     "clip": "coach-explaining"
+    },
+    {
+     "text": "also me, before they've left the gym:",
+     "screen": "plan",
+     "room": "plate-closeup"
+    }
+   ],
+   "caption": "Build the plan once, give it to your client, done. No spreadsheets, no screenshots.\n\nLiftRuna is in closed beta for UK personal trainers.",
+   "inspiredBy": "setup line, then the punchline shot"
+  },
+  {
+   "format": "video",
+   "style": "outline",
+   "audience": "everyone",
+   "beats": [
+    {
+     "text": "saying it's a rest day",
+     "clip": "warm-up-phone",
+     "notice": "message-trainer"
+    },
+    {
+     "text": "your trainer has entered the chat",
+     "notice": "message-trainer",
+     "room": "empty-gym",
+     "time": "17:32"
+    }
+   ],
+   "caption": "They always know.\n\nMessages between you and your trainer, all in one place on LiftRuna. In closed beta in the UK.",
+   "inspiredBy": "setup line, then the punchline shot"
+  },
+  {
+   "format": "video",
+   "style": "box",
+   "audience": "everyone",
+   "beats": [
+    {
+     "text": "me, 4 minutes after a 10k:",
+     "screen": "feed",
+     "room": "neon-gym"
+    }
+   ],
+   "caption": "If you didn't post it, did it even happen?\n\nShare your training with people who get it, in the LiftRuna feed. In closed beta in the UK.",
+   "inspiredBy": "one shot, one joke about posting every workout"
+  },
+  {
+   "format": "video",
+   "style": "outline",
+   "audience": "trainers",
+   "beats": [
+    {
+     "text": "booking a client in, the old way: 14 messages",
+     "clip": "warm-up-phone"
+    },
+    {
+     "text": "booking a client in, now:",
+     "screen": "booking",
+     "room": "empty-gym"
+    }
+   ],
+   "caption": "They see your free times, pick one, and you confirm it.\n\nLiftRuna is in closed beta for UK personal trainers.",
+   "inspiredBy": "old way against new way"
+  },
+  {
+   "format": "carousel",
+   "style": "outline",
+   "audience": "trainers",
+   "beats": [
+    {
+     "text": "a trainer's day, on one phone",
+     "screen": "trainer-home",
+     "room": "empty-gym",
+     "at": 0.4
+    },
+    {
+     "text": "06:45 a client wants the 7am",
+     "notice": "booking-request",
+     "room": "neon-gym"
+    },
+    {
+     "text": "06:46 confirmed",
+     "screen": "confirm",
+     "room": "empty-gym",
+     "at": 3.8
+    },
+    {
+     "text": "10:15 new plan, straight to the client",
+     "screen": "plan",
+     "room": "plate-closeup",
+     "at": 0.3
+    },
+    {
+     "text": "13:00 new client, one link",
+     "screen": "invite",
+     "room": "empty-gym",
+     "at": 3
+    }
+   ],
+   "caption": "Bookings, plans, clients and messages in one place, so there's less admin between sessions.\n\nLiftRuna is in closed beta for UK personal trainers.",
+   "inspiredBy": "a day in the life, one line per picture"
+  },
+  {
+   "format": "carousel",
+   "style": "box",
+   "audience": "everyone",
+   "beats": [
+    {
+     "text": "training with a coach, but make it easy",
+     "clip": "laughing-at-screen"
+    },
+    {
+     "text": "pick a time that suits you",
+     "screen": "booking",
+     "room": "empty-gym",
+     "at": 2
+    },
+    {
+     "text": "get told the second it's confirmed",
+     "notice": "booking-confirmed",
+     "room": "neon-gym"
+    },
+    {
+     "text": "tell everyone about it",
+     "screen": "feed",
+     "room": "plate-closeup",
+     "at": 4
+    }
+   ],
+   "caption": "Book, train, share it. All in one app with your trainer.\n\nLiftRuna is in closed beta in the UK.",
+   "inspiredBy": "a day in the life, one line per picture"
+  }
  ]
 }
